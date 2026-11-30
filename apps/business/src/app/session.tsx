@@ -24,6 +24,7 @@ export interface SessionVenue {
   now: string;
   color: string;
   logoUrl: string | null;
+  loginSuffix: string | null;
 }
 
 export interface Session {
@@ -81,6 +82,7 @@ const toVenue = (v: OrgMeVenue): SessionVenue => ({
   now: v.guestsNow ? `${v.guestsNow} ${plural(v.guestsNow, 'гость', 'гостя', 'гостей')} сейчас` : 'сейчас нет гостей',
   color: colorFor(v.id),
   logoUrl: v.logoUrl,
+  loginSuffix: v.loginSuffix,
 });
 
 const toSession = (me: OrgMe): Session => ({ member: { ...me.account }, venues: me.venues.map(toVenue) });

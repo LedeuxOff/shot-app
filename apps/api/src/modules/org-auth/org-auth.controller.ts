@@ -75,6 +75,7 @@ export class OrgAuthController {
     if (!token) throw new UnauthorizedException('Сессия истекла');
     const session = await this.sessions.rotate(token, meta(req));
     if (session.token) setCookie(res, session.token);
+    await this.auth.touch(session.accountId);
     return { accessToken: await this.auth.accessFor(session.accountId, session.venueId) };
   }
 

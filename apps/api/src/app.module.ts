@@ -6,6 +6,7 @@ import { OrgAuthModule } from './modules/org-auth/org-auth.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { GiftsModule } from './modules/gifts/gifts.module';
 import { MenuModule } from './modules/menu/menu.module';
+import { StaffModule } from './modules/staff/staff.module';
 import { HealthModule } from './modules/health/health.module';
 import { SettingsModule } from './modules/settings/settings.module';
 
@@ -19,6 +20,6 @@ import { SettingsModule } from './modules/settings/settings.module';
  * moderation, admin, notifications (очередь BullMQ).
  */
 @Module({
-  imports: [PrismaModule, RedisModule, CommonModule, HealthModule, SettingsModule, AuditModule, OrgAuthModule, GiftsModule, MenuModule],
+  imports: [PrismaModule, RedisModule, CommonModule, HealthModule, SettingsModule, AuditModule, OrgAuthModule, GiftsModule, MenuModule, StaffModule],
 })
 export class AppModule {}

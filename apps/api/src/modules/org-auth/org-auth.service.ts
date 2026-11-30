@@ -58,7 +58,16 @@ export class OrgAuthService {
     const accessToken = await this.accessFor(accountId, venueId);
     const payload = this.jwt.decode<OrgJwtPayload>(accessToken);
     const refreshToken = await this.sessions.create(accountId, payload.vid, meta);
+    await Promise.all([
+      this.touch(accountId),
+      this.prisma.actionLog.create({ data: { venueId: payload.vid, memberId: payload.mid, action: 'auth.login', meta: { ua: meta.userAgent?.slice(0, 200) ?? null } } }),
+    ]);
     return { accessToken, refreshToken };
+  }
+
+  /** Последняя активность — для списка сотрудников */
+  async touch(accountId: string) {
+    await this.prisma.orgAccount.update({ where: { id: accountId }, data: { lastSeenAt: new Date() } });
   }
 
   async accessFor(accountId: string, venueId?: string | null): Promise<string> {
@@ -122,6 +131,7 @@ export class OrgAuthService {
         plan: m.venue.plan,
         memberId: m.id,
         guestsNow: guestsBy.get(m.venueId) ?? 0,
+        loginSuffix: m.venue.slug,
       })),
     };
   }

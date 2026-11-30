@@ -25,6 +25,9 @@ export const icons = {
   soft: 'M7 3h10l-1 18H8zM7.4 8h9.2M14 3l2-2',
   wine: 'M8 3h8v5a4 4 0 01-8 0zM12 12v8M8.5 20h7',
   caret: 'M6 9l6 6 6-6',
+  chevronRight: 'M9 6l6 6-6 6',
+  chevronLeft: 'M15 18l-6-6 6-6',
+  lock: 'M7 11h10a2 2 0 012 2v6a2 2 0 01-2 2H7a2 2 0 01-2-2v-6a2 2 0 012-2zM8 11V8a4 4 0 018 0v3',
   eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z',
 } as const;
 

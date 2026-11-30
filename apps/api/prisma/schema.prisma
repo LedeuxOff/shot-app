@@ -67,6 +67,8 @@ model Venue {
   location  Unsupported("geography(Point, 4326)")?
   capacity  Int
   logoUrl   String?
+  /// Окончание логинов сотрудников: lena.<slug>
+  slug      String?     @unique
   /// Часовой пояс заведения: «сегодня» в кабинете считается от 06:00 местного времени
   timezone  String      @default("Europe/Moscow")
   status    VenueStatus @default(pending)
@@ -94,6 +96,7 @@ model OrgAccount {
   name               String
   /// Обязателен для владельца — на него приходит код входа
   phone              String?
+  lastSeenAt         DateTime?
   createdAt          DateTime  @default(now())
   disabledAt         DateTime?
 
@@ -150,6 +153,7 @@ model ActionLog {
   member VenueMember @relation(fields: [memberId], references: [id])
 
   @@index([venueId, createdAt(sort: Desc)])
+  @@index([memberId, createdAt(sort: Desc)])
 }
 
 enum MenuCategory {

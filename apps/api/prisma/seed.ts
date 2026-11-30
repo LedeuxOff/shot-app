@@ -10,9 +10,9 @@ const prisma = new PrismaClient();
 const PASSWORD = 'shot12345';
 
 const venues = [
-  { id: 'seed_v1', name: 'Полночь · Покровка', address: 'Москва, ул. Покровка, 17', capacity: 40, plan: 'pro' as const },
-  { id: 'seed_v2', name: 'Полночь · Патриаршие', address: 'Москва, Малая Бронная, 24', capacity: 30, plan: 'basic' as const },
-  { id: 'seed_v3', name: 'Тёплая · Чистые пруды', address: 'Москва, Чистопрудный б-р, 12', capacity: 60, plan: 'basic' as const },
+  { id: 'seed_v1', slug: 'polnoch', name: 'Полночь · Покровка', address: 'Москва, ул. Покровка, 17', capacity: 40, plan: 'pro' as const },
+  { id: 'seed_v2', slug: 'patriki', name: 'Полночь · Патриаршие', address: 'Москва, Малая Бронная, 24', capacity: 30, plan: 'basic' as const },
+  { id: 'seed_v3', slug: 'teplaya', name: 'Тёплая · Чистые пруды', address: 'Москва, Чистопрудный б-р, 12', capacity: 60, plan: 'basic' as const },
 ];
 
 const accounts: { login: string; name: string; phone?: string; mustChangePassword: boolean; roles: [string, VenueRole][] }[] = [
@@ -26,7 +26,7 @@ async function main() {
   const passwordHash = await hash(PASSWORD);
 
   for (const v of venues) {
-    await prisma.venue.upsert({ where: { id: v.id }, update: {}, create: { ...v, status: 'active' } });
+    await prisma.venue.upsert({ where: { id: v.id }, update: { slug: v.slug }, create: { ...v, status: 'active' } });
   }
 
   for (const a of accounts) {

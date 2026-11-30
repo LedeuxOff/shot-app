@@ -11,6 +11,6 @@ import { TwoFactorService } from './two-factor.service';
   imports: [JwtModule.register({ secret: env.JWT_ACCESS_SECRET, signOptions: { expiresIn: '15m' } })],
   controllers: [OrgAuthController, OrgMeController],
   providers: [OrgAuthService, OrgSessionService, TwoFactorService, OrgAuthGuard],
-  exports: [OrgAuthGuard, JwtModule],
+  exports: [OrgAuthGuard, JwtModule, OrgSessionService],
 })
 export class OrgAuthModule {}

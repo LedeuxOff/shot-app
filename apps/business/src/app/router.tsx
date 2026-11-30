@@ -5,6 +5,8 @@ import { LoginPage } from '@/pages/LoginPage';
 import { OverviewPage } from '@/pages/OverviewPage';
 import { GiftsPage } from '@/pages/GiftsPage';
 import { MenuPage } from '@/pages/MenuPage';
+import { StaffPage } from '@/pages/StaffPage';
+import { StaffDetailPage } from '@/pages/StaffDetailPage';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { SessionProvider, useSession } from './session';
 import { NAV } from './nav';
@@ -46,7 +48,9 @@ export const router = createBrowserRouter([
               { index: true, element: <OverviewPage /> },
               { path: 'gifts', element: <RequirePermission path="/gifts"><GiftsPage /></RequirePermission> },
               { path: 'menu', element: <RequirePermission path="/menu"><MenuPage /></RequirePermission> },
-              ...NAV.filter((n) => !['/', '/gifts', '/menu'].includes(n.to)).map((n) => ({
+              { path: 'staff', element: <RequirePermission path="/staff"><StaffPage /></RequirePermission> },
+              { path: 'staff/:id', element: <RequirePermission path="/staff"><StaffDetailPage /></RequirePermission> },
+              ...NAV.filter((n) => !['/', '/gifts', '/menu', '/staff'].includes(n.to)).map((n) => ({
                 path: n.to.slice(1),
                 element: (
                   <RequirePermission path={n.to}>

@@ -21,6 +21,8 @@ export interface OrgMeVenue {
   plan: VenuePlan;
   memberId: string;
   guestsNow: number;
+  /** Окончание логинов сотрудников этого заведения: имя.<loginSuffix> */
+  loginSuffix: string | null;
 }
 
 export interface OrgMe {
