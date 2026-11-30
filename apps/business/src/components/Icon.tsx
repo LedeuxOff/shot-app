@@ -1,0 +1,40 @@
+/** Иконки — контурные SVG-пути (как в макетах). */
+export const icons = {
+  overview: 'M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z',
+  venue: 'M3 21h18M5 21V8l7-5 7 5v13M10 21v-6h4v6',
+  menu: 'M6 3h12l-1.5 17a1 1 0 01-1 .9h-7a1 1 0 01-1-.9zM6.6 9h10.8',
+  gifts: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2M18 14h2v2M14 18h2v2h4',
+  events: 'M3.5 5h17v15.5h-17zM3.5 10h17M8 3v4M16 3v4',
+  posts: 'M4 4h16v16H4zM4 15l4-4 4 4 3-3 5 5',
+  reviews: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z',
+  finance: 'M3 6h18v12H3zM3 10h18M7 15h4',
+  staff: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M17 11a3 3 0 100-6M22 21a6 6 0 00-5-5.9',
+  burger: 'M4 7h16M4 12h16M4 17h16',
+  close: 'M6 6l12 12M18 6L6 18',
+  chevrons: 'M8 9l4-4 4 4M8 15l4 4 4-4',
+  sun: 'M12 17a5 5 0 100-10 5 5 0 000 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
+  moon: 'M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z',
+  arrow: 'M5 12h14M13 6l6 6-6 6',
+  eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z',
+} as const;
+
+export type IconName = keyof typeof icons;
+
+export function Icon({ name, size = 20, className }: { name: IconName; size?: number; className?: string }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d={icons[name]} />
+    </svg>
+  );
+}

@@ -1,0 +1,118 @@
+/*
+ * Дизайн-токены Shot. Тема — атрибут data-theme="dark|light" на <html>,
+ * акцент приложения — data-app="business|admin".
+ * Подключение в приложении (Tailwind v4):
+ *   @import 'tailwindcss';
+ *   @import '@shot/ui/theme.css';
+ *   @source '../../../packages/ui/src';
+ */
+
+:root,
+[data-theme='dark'] {
+  --bg: #0b0b0d;
+  --panel: #16161a;
+  --panel-2: #1f1f24;
+  --side: #101013;
+  --input: #0f0f12;
+  --line: #26262c;
+  --text: #f4f4f1;
+  --muted: #a1a1a8;
+  --ghost: #2e2e36;
+  --ok: #7ce38b;
+  --ok-bg: rgb(124 227 139 / 0.12);
+  --warn: #ffb04d;
+  --warn-bg: rgb(255 176 77 / 0.12);
+  --bad: #ff6b6b;
+  --bad-bg: rgb(255 107 107 / 0.13);
+  --hot: #ff6a2b;
+  /* акцент кабинета заведения — лайм */
+  --acc: #d4ff3a;
+  --acc-ink: #d4ff3a;
+  --on-acc: #0b0b0d;
+  --acc-soft: rgb(212 255 58 / 0.12);
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  --bg: #f5f4f0;
+  --panel: #ffffff;
+  --panel-2: #ecebe6;
+  --side: #ffffff;
+  --input: #fafaf7;
+  --line: #e2e0da;
+  --text: #141416;
+  --muted: #66666d;
+  --ghost: #e2e0da;
+  --ok: #1f7a3a;
+  --ok-bg: rgb(31 122 58 / 0.1);
+  --warn: #a35a00;
+  --warn-bg: rgb(163 90 0 / 0.1);
+  --bad: #c62828;
+  --bad-bg: rgb(198 40 40 / 0.09);
+  --hot: #c2410c;
+  --acc: #d4ff3a;
+  --acc-ink: #4d6a00;
+  --on-acc: #141416;
+  --acc-soft: rgb(110 150 0 / 0.12);
+  color-scheme: light;
+}
+
+/* акцент админки — фиолетовый, чтобы её нельзя было спутать с кабинетом */
+[data-app='admin'][data-theme='dark'],
+[data-app='admin'] [data-theme='dark'] {
+  --acc: #9b7bff;
+  --acc-ink: #b9a2ff;
+  --on-acc: #0b0b0d;
+  --acc-soft: rgb(155 123 255 / 0.14);
+}
+[data-app='admin'][data-theme='light'],
+[data-app='admin'] [data-theme='light'] {
+  --acc: #6d4bff;
+  --acc-ink: #5b3fd9;
+  --on-acc: #ffffff;
+  --acc-soft: rgb(109 75 255 / 0.1);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel-2);
+  --color-side: var(--side);
+  --color-input: var(--input);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-ghost: var(--ghost);
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-bad: var(--bad);
+  --color-bad-bg: var(--bad-bg);
+  --color-hot: var(--hot);
+  --color-acc: var(--acc);
+  --color-acc-ink: var(--acc-ink);
+  --color-on-acc: var(--on-acc);
+  --color-acc-soft: var(--acc-soft);
+
+  --font-sans: 'Manrope', system-ui, sans-serif;
+  --font-display: 'Unbounded', 'Manrope', sans-serif;
+
+  --radius-card: 18px;
+  --radius-control: 12px;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+}

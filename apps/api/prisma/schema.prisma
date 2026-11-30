@@ -1,0 +1,209 @@
+// Shot — схема БД (PostgreSQL + PostGIS). Деньги — в копейках (Int/BigInt).
+// Большие таблицы (ActionLog, Gift, CheckIn, Payment) готовы к партиционированию по createdAt.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  // PostGIS ставится образом postgis/postgis (локально) и в managed PG Selectel;
+  // в первой миграции — CREATE EXTENSION IF NOT EXISTS postgis
+}
+
+enum VenueStatus {
+  pending
+  active
+  blocked
+}
+
+enum VenuePlan {
+  basic
+  pro
+}
+
+enum VenueRole {
+  owner
+  admin
+  bartender
+}
+
+enum GiftStatus {
+  pending_payment
+  paid
+  redeemed
+  expired
+  refunded
+}
+
+enum PaymentStatus {
+  pending
+  succeeded
+  failed
+  refunded
+}
+
+/// Личный аккаунт (мобильное приложение)
+model User {
+  id        String    @id @default(cuid())
+  phone     String    @unique
+  name      String
+  birthDate DateTime  @db.Date
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+
+  giftsSent     Gift[]    @relation("GiftSender")
+  giftsReceived Gift[]    @relation("GiftRecipient")
+  checkIns      CheckIn[]
+}
+
+/// Заведение = аккаунт организации (создаётся после одобрения заявки в админке)
+model Venue {
+  id        String      @id @default(cuid())
+  name      String
+  address   String
+  /// Точка на карте: geography(Point, 4326), индекс GIST — через миграцию
+  location  Unsupported("geography(Point, 4326)")?
+  capacity  Int
+  status    VenueStatus @default(pending)
+  plan      VenuePlan   @default(basic)
+  planUntil DateTime?
+  createdAt DateTime    @default(now())
+
+  members   VenueMember[]
+  menu      MenuItem[]
+  gifts     Gift[]
+  checkIns  CheckIn[]
+  actions   ActionLog[]
+  override  VenueOverride?
+
+  @@index([status])
+}
+
+/// Сотрудник заведения: свой логин на каждое заведение
+model VenueMember {
+  id                 String    @id @default(cuid())
+  venueId            String
+  login              String    @unique
+  passwordHash       String
+  mustChangePassword Boolean   @default(true)
+  name               String
+  phone              String?
+  role               VenueRole
+  createdAt          DateTime  @default(now())
+  disabledAt         DateTime?
+
+  venue   Venue       @relation(fields: [venueId], references: [id])
+  actions ActionLog[]
+
+  @@index([venueId])
+}
+
+/// Кто что сделал в аккаунте организации
+model ActionLog {
+  id        String   @id @default(cuid())
+  venueId   String
+  memberId  String
+  action    String
+  targetId  String?
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  venue  Venue       @relation(fields: [venueId], references: [id])
+  member VenueMember @relation(fields: [memberId], references: [id])
+
+  @@index([venueId, createdAt(sort: Desc)])
+}
+
+model MenuItem {
+  id        String    @id @default(cuid())
+  venueId   String
+  title     String
+  price     Int
+  available Boolean   @default(true)
+  sort      Int       @default(0)
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+
+  venue Venue  @relation(fields: [venueId], references: [id])
+  gifts Gift[]
+
+  @@index([venueId, sort])
+}
+
+model Gift {
+  id          String     @id @default(cuid())
+  venueId     String
+  menuItemId  String
+  senderId    String
+  recipientId String
+  quantity    Int        @default(1)
+  amount      Int
+  commission  Int
+  status      GiftStatus @default(pending_payment)
+  qrToken     String     @unique
+  expiresAt   DateTime
+  redeemedAt  DateTime?
+  redeemedBy  String?
+  createdAt   DateTime   @default(now())
+
+  venue     Venue     @relation(fields: [venueId], references: [id])
+  menuItem  MenuItem  @relation(fields: [menuItemId], references: [id])
+  sender    User      @relation("GiftSender", fields: [senderId], references: [id])
+  recipient User      @relation("GiftRecipient", fields: [recipientId], references: [id])
+  payments  Payment[]
+
+  @@index([venueId, createdAt(sort: Desc)])
+  @@index([recipientId, status])
+  @@index([status, expiresAt])
+}
+
+/// Сплит-платёж: на счёт Shot приходит только комиссия
+model Payment {
+  id         String        @id @default(cuid())
+  giftId     String
+  provider   String
+  externalId String        @unique
+  amount     Int
+  commission Int
+  status     PaymentStatus @default(pending)
+  createdAt  DateTime      @default(now())
+
+  gift Gift @relation(fields: [giftId], references: [id])
+
+  @@index([giftId])
+}
+
+model CheckIn {
+  id          String    @id @default(cuid())
+  userId      String
+  venueId     String
+  startedAt   DateTime  @default(now())
+  expiresAt   DateTime
+  extendedAt  DateTime?
+  endedAt     DateTime?
+
+  user  User  @relation(fields: [userId], references: [id])
+  venue Venue @relation(fields: [venueId], references: [id])
+
+  @@index([venueId, endedAt])
+  @@index([userId, endedAt])
+}
+
+/// Глобальные настройки платформы (одна строка, id = 1). Пустые поля → значения по умолчанию из @shot/shared
+model PlatformSettings {
+  id        Int      @id @default(1)
+  values    Json     @default("{}")
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+}
+
+/// Индивидуальные условия заведения (комиссия, цена Pro и т. п.)
+model VenueOverride {
+  venueId   String   @id
+  values    Json     @default("{}")
+  updatedAt DateTime @updatedAt
+
+  venue Venue @relation(fields: [venueId], references: [id])
+}

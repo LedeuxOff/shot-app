@@ -1,0 +1,18 @@
+import { Module } from '@nestjs/common';
+import { PrismaModule } from './prisma/prisma.module';
+import { HealthModule } from './modules/health/health.module';
+import { SettingsModule } from './modules/settings/settings.module';
+
+/**
+ * Модульный монолит. Правило: модуль работает только со своими таблицами,
+ * к чужим данным — через экспортированный сервис другого модуля или через события.
+ * Тогда любой модуль можно вынести в отдельный сервис без переписывания остальных.
+ *
+ * План модулей: auth, users, venues, members (сотрудники заведений + ActionLog),
+ * menu, gifts, payments, checkins, feed, chat (WebSocket-шлюз), reviews, events,
+ * moderation, admin, notifications (очередь BullMQ).
+ */
+@Module({
+  imports: [PrismaModule, HealthModule, SettingsModule],
+})
+export class AppModule {}
