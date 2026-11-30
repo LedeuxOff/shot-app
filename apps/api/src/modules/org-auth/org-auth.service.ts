@@ -6,6 +6,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { RateLimitService } from '../../common/rate-limit.service';
 import { OrgSessionService, type SessionMeta } from './org-session.service';
 import { TwoFactorService } from './two-factor.service';
+import { StorageService } from '../storage/storage.service';
 import type { LoginDto, OrgJwtPayload, OrgPrincipal } from './org-auth.types';
 
 const INVALID = 'Неверный логин или пароль';
@@ -25,6 +26,7 @@ export class OrgAuthService {
     private readonly sessions: OrgSessionService,
     private readonly twoFactor: TwoFactorService,
     private readonly limits: RateLimitService,
+    private readonly storage: StorageService,
   ) {}
 
   async login(dto: LoginDto, ip: string): Promise<LoginResult> {
@@ -126,7 +128,7 @@ export class OrgAuthService {
       venues: account.memberships.map((m) => ({
         id: m.venue.id,
         name: m.venue.name,
-        logoUrl: m.venue.logoUrl,
+        logoUrl: this.storage.url(m.venue.logoKey),
         role: m.role,
         plan: m.venue.plan,
         memberId: m.id,

@@ -20,5 +20,23 @@ services:
     ports:
       - '6379:6379'
 
+  # S3-совместимое хранилище файлов (в проде — объектное хранилище Selectel).
+  # Официальные образы minio/minio удалены с Docker Hub — используем сборку Chainguard.
+  # Бакет и права на чтение API создаёт сам при старте в dev.
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    command: ['server', '/data']
+    user: root # том создаётся от root, а образ по умолчанию работает от uid 65532
+    environment:
+      MINIO_ROOT_USER: shot
+      MINIO_ROOT_PASSWORD: shot-secret
+      # браузер кабинета грузит файлы напрямую — разрешаем его origin (в Selectel это CORS бакета)
+      MINIO_API_CORS_ALLOW_ORIGIN: http://localhost:5173,http://localhost:5174
+    ports:
+      - '9000:9000'
+    volumes:
+      - miniodata:/data
+
 volumes:
   pgdata:
+  miniodata:

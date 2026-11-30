@@ -15,6 +15,18 @@ const venues = [
   { id: 'seed_v3', slug: 'teplaya', name: 'Тёплая · Чистые пруды', address: 'Москва, Чистопрудный б-р, 12', capacity: 60, plan: 'basic' as const },
 ];
 
+const PROFILE = {
+  description: 'Коктейльный бар. По пятницам и субботам — диджеи до утра, по четвергам джаз. Фирменный шот «Полночь» с маракуйей и чили.',
+  avgCheck: '1 500 – 2 500 ₽',
+  features: ['Диджей', 'Живая музыка', 'Танцпол', 'Фейс-контроль', 'Кухня до утра'],
+  hours: [
+    ['18:00', '02:00'], ['18:00', '02:00'], ['18:00', '02:00'], ['18:00', '03:00'], ['18:00', '06:00'], ['18:00', '06:00'], null,
+  ].map((h) => (h ? { open: true, from: h[0]!, to: h[1]! } : { open: false, from: '18:00', to: '00:00' })),
+  entranceHint: 'Арка справа от кофейни, дверь в подвал',
+  phone: '+7 495 000-17-17',
+  link: 't.me/polnoch_bar',
+};
+
 const accounts: { login: string; name: string; phone?: string; mustChangePassword: boolean; roles: [string, VenueRole][] }[] = [
   { login: 'nikita.polnoch', name: 'Никита Водеников', phone: '+79990000001', mustChangePassword: false, roles: [['seed_v1', 'owner'], ['seed_v2', 'owner']] },
   { login: 'olga.polnoch', name: 'Ольга Смирнова', mustChangePassword: false, roles: [['seed_v1', 'admin']] },
@@ -26,7 +38,7 @@ async function main() {
   const passwordHash = await hash(PASSWORD);
 
   for (const v of venues) {
-    await prisma.venue.upsert({ where: { id: v.id }, update: { slug: v.slug }, create: { ...v, status: 'active' } });
+    await prisma.venue.upsert({ where: { id: v.id }, update: { slug: v.slug }, create: { ...v, ...PROFILE, status: 'active' } });
   }
 
   for (const a of accounts) {

@@ -28,6 +28,9 @@ export const icons = {
   chevronRight: 'M9 6l6 6-6 6',
   chevronLeft: 'M15 18l-6-6 6-6',
   lock: 'M7 11h10a2 2 0 012 2v6a2 2 0 01-2 2H7a2 2 0 01-2-2v-6a2 2 0 012-2zM8 11V8a4 4 0 018 0v3',
+  camera: 'M4 7h3l2-3h6l2 3h3v13H4zM12 16.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z',
+  pencil: 'M4 20h4L19 9l-4-4L4 16z',
+  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
   eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z',
 } as const;
 

@@ -41,7 +41,7 @@ export function VenueSwitcher({ compact = false }: { compact?: boolean }) {
           compact ? (open ? 'border-acc-ink' : 'border-line') : open ? 'border-line bg-acc-soft' : 'border-line bg-input',
         )}
       >
-        <VenueAvatar initial={venue.initial} color={venue.color} size={compact ? 40 : 36} />
+        <VenueAvatar initial={venue.initial} color={venue.color} logoUrl={venue.logoUrl} size={compact ? 40 : 36} />
         {!compact && (
           <>
             <span className="flex min-w-0 flex-1 flex-col">
@@ -80,7 +80,7 @@ export function VenueSwitcher({ compact = false }: { compact?: boolean }) {
                 v.id === venue.id ? 'bg-acc-soft' : 'hover:bg-panel-2',
               )}
             >
-              <VenueAvatar initial={v.initial} color={v.color} size={36} />
+              <VenueAvatar initial={v.initial} color={v.color} logoUrl={v.logoUrl} size={36} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <b className="truncate text-sm">{v.name}</b>
                 <span className="text-xs text-muted">
@@ -101,7 +101,7 @@ export function VenueSwitcher({ compact = false }: { compact?: boolean }) {
   );
 }
 
-export function VenueAvatar({ initial, color, size }: { initial: string; color: string; size: number }) {
+export function VenueAvatar({ initial, color, size, logoUrl }: { initial: string; color: string; size: number; logoUrl?: string | null }) {
   const dark = color.toLowerCase() === '#d4ff3a';
   return (
     <span
@@ -111,11 +111,11 @@ export function VenueAvatar({ initial, color, size }: { initial: string; color: 
         height: size,
         borderRadius: Math.round(size * 0.3),
         fontSize: Math.round(size * 0.45),
-        background: color,
+        background: logoUrl ? `center / cover url(${logoUrl})` : color,
         color: dark ? '#0b0b0d' : '#fff',
       }}
     >
-      {initial}
+      {!logoUrl && initial}
     </span>
   );
 }

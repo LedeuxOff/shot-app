@@ -23,6 +23,12 @@ export function actionText(action: string, meta: unknown): string {
       return `Доступ отключён: ${s('name')}`;
     case 'staff.enable':
       return `Доступ включён: ${s('name')}`;
+    case 'venue.update':
+      return 'Правка профиля заведения';
+    case 'venue.photo.add':
+      return 'Новое фото заведения';
+    case 'venue.photo.remove':
+      return 'Удаление фото заведения';
     default:
       return action;
   }

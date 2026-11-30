@@ -9,6 +9,14 @@ const schema = z.object({
   JWT_ACCESS_SECRET: z.string().min(8),
   JWT_REFRESH_SECRET: z.string().min(8),
   CORS_ORIGINS: z.string().default(''),
+  // значения по умолчанию — для локального MinIO из docker-compose
+  S3_ENDPOINT: z.string().url().default('http://localhost:9000'),
+  S3_REGION: z.string().default('ru-1'),
+  S3_BUCKET: z.string().default('shot-media'),
+  S3_ACCESS_KEY: z.string().default('shot'),
+  S3_SECRET_KEY: z.string().default('shot-secret'),
+  /** Откуда клиенты читают файлы (в проде — CDN) */
+  S3_PUBLIC_URL: z.string().url().default('http://localhost:9000/shot-media'),
 });
 
 export type Env = z.infer<typeof schema>;
