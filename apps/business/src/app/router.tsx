@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate, Outlet } from 'react-router';
 import { AppShell } from '@/layout/AppShell';
 import { LoginPage } from '@/pages/LoginPage';
 import { OverviewPage } from '@/pages/OverviewPage';
+import { GiftsPage } from '@/pages/GiftsPage';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { SessionProvider, useSession } from './session';
 import { NAV } from './nav';
@@ -33,7 +34,8 @@ export const router = createBrowserRouter([
             element: <AppShell />,
             children: [
               { index: true, element: <OverviewPage /> },
-              ...NAV.filter((n) => n.to !== '/').map((n) => ({
+              { path: 'gifts', element: <GiftsPage /> },
+              ...NAV.filter((n) => n.to !== '/' && n.to !== '/gifts').map((n) => ({
                 path: n.to.slice(1),
                 element: <PlaceholderPage title={n.label} />,
               })),

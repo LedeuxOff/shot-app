@@ -67,6 +67,8 @@ model Venue {
   location  Unsupported("geography(Point, 4326)")?
   capacity  Int
   logoUrl   String?
+  /// Часовой пояс заведения: «сегодня» в кабинете считается от 06:00 местного времени
+  timezone  String      @default("Europe/Moscow")
   status    VenueStatus @default(pending)
   plan      VenuePlan   @default(basic)
   planUntil DateTime?
@@ -108,9 +110,10 @@ model VenueMember {
   createdAt  DateTime  @default(now())
   disabledAt DateTime?
 
-  account OrgAccount  @relation(fields: [accountId], references: [id])
-  venue   Venue       @relation(fields: [venueId], references: [id])
-  actions ActionLog[]
+  account       OrgAccount  @relation(fields: [accountId], references: [id])
+  venue         Venue       @relation(fields: [venueId], references: [id])
+  actions       ActionLog[]
+  giftsRedeemed Gift[]      @relation("GiftRedeemedBy")
 
   @@unique([accountId, venueId])
   @@index([venueId])
@@ -175,19 +178,27 @@ model Gift {
   amount      Int
   commission  Int
   status      GiftStatus @default(pending_payment)
-  qrToken     String     @unique
-  expiresAt   DateTime
-  redeemedAt  DateTime?
-  redeemedBy  String?
-  createdAt   DateTime   @default(now())
+  /// Содержимое QR в приложении гостя
+  qrToken      String     @unique
+  /// 6 цифр под QR — для ручного ввода; уникален среди действующих угощений заведения
+  code         String
+  paidAt       DateTime?
+  expiresAt    DateTime
+  redeemedAt   DateTime?
+  redeemedById String?
+  refundReason String?
+  createdAt    DateTime   @default(now())
 
   venue     Venue     @relation(fields: [venueId], references: [id])
   menuItem  MenuItem  @relation(fields: [menuItemId], references: [id])
   sender    User      @relation("GiftSender", fields: [senderId], references: [id])
   recipient User      @relation("GiftRecipient", fields: [recipientId], references: [id])
+  redeemedBy VenueMember? @relation("GiftRedeemedBy", fields: [redeemedById], references: [id])
   payments  Payment[]
 
   @@index([venueId, createdAt(sort: Desc)])
+  @@index([venueId, status, expiresAt])
+  @@index([venueId, code])
   @@index([recipientId, status])
   @@index([status, expiresAt])
 }

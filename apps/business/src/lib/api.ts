@@ -73,3 +73,20 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const post = <T = void>(path: string, body?: unknown) =>
   api<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) });
+
+/** Скачать файл (CSV и т. п.) с авторизацией */
+export async function download(path: string, filename: string): Promise<void> {
+  const go = () =>
+    fetch(`${BASE}${path}`, { credentials: 'include', headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} }).catch(() => {
+      throw new ApiError(0, 'Нет связи с сервером');
+    });
+  let res = await go();
+  if (res.status === 401 && (await refreshAccess())) res = await go();
+  if (!res.ok) throw new ApiError(res.status, 'Не удалось выгрузить файл');
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}

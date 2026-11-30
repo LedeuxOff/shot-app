@@ -13,6 +13,7 @@ import { VenueSwitcher } from './VenueSwitcher';
  * ≥1024px — сайдбар 248px; 768–1023px — полоса иконок 76px; <768px — шторка по бургеру.
  */
 export function AppShell() {
+  const { venue } = useSession();
   const [drawer, setDrawer] = useState(false);
   const location = useLocation();
   useEffect(() => setDrawer(false), [location.pathname]);
@@ -37,7 +38,8 @@ export function AppShell() {
         </aside>
 
         <main className="flex min-w-0 flex-1 flex-col gap-3.5 p-4 md:gap-5 md:p-6 lg:p-8">
-          <Outlet />
+          {/* при смене заведения страница монтируется заново: сбрасываются формы и локальное состояние */}
+          <Outlet key={venue?.id} />
         </main>
 
         {drawer && (

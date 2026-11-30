@@ -4,6 +4,7 @@
  */
 import { PrismaClient, type VenueRole } from '@prisma/client';
 import { hash } from '@node-rs/argon2';
+import { newGiftCode, newQrToken } from '../src/modules/gifts/gift-code';
 
 const prisma = new PrismaClient();
 const PASSWORD = 'shot12345';
@@ -43,7 +44,93 @@ async function main() {
     }
   }
 
+  await seedGifts();
+
   console.log(`Seed готов. Логины: ${accounts.map((a) => a.login).join(', ')} · пароль: ${PASSWORD}`);
+}
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+
+/** Меню, гости и угощения для «Полночь · Покровка» — чтобы раздел «Угощения и QR» был живым */
+async function seedGifts() {
+  const venueId = 'seed_v1';
+  if (await prisma.gift.count({ where: { venueId } })) return;
+
+  const menu = [
+    ['Негрони', 65_000],
+    ['Шот «Полночь»', 30_000],
+    ['Апероль-шприц', 70_000],
+    ['Домашний лимонад', 35_000],
+    ['Эспрессо-мартини', 75_000],
+    ['Текила', 35_000],
+    ['Маргарита', 69_000],
+    ['Просекко', 60_000],
+  ] as const;
+  const items = new Map<string, string>();
+  for (const [i, [title, price]] of menu.entries()) {
+    const item = await prisma.menuItem.create({ data: { venueId, title, price, sort: i } });
+    items.set(title, item.id);
+  }
+
+  const names = ['Макс', 'Аня', 'Кирилл', 'Лера', 'Тимур', 'Катя', 'Оля', 'Влад', 'Саша', 'Ника', 'Гоша', 'Дина', 'Ира', 'Паша', 'Лёша', 'Маша'];
+  const users = new Map<string, string>();
+  for (const [i, name] of names.entries()) {
+    const user = await prisma.user.upsert({
+      where: { phone: `+7999100${String(i).padStart(4, '0')}` },
+      update: {},
+      create: { phone: `+7999100${String(i).padStart(4, '0')}`, name, birthDate: new Date('1998-05-12') },
+    });
+    users.set(name, user.id);
+  }
+
+  const lena = await prisma.venueMember.findFirstOrThrow({ where: { venueId, account: { login: 'lena.polnoch' } } });
+  const olga = await prisma.venueMember.findFirstOrThrow({ where: { venueId, account: { login: 'olga.polnoch' } } });
+
+  type Row = [ago: number, item: string, qty: number, from: string, to: string, state: 'paid' | 'redeemed' | 'expired' | 'refunded', redeemedAfter?: number, by?: string, reason?: string];
+  const rows: Row[] = [
+    [6 * MIN, 'Негрони', 1, 'Макс', 'Аня', 'paid'],
+    [12 * MIN, 'Шот «Полночь»', 2, 'Кирилл', 'Лера', 'redeemed', 2 * MIN, lena.id],
+    [28 * MIN, 'Негрони', 1, 'Аня', 'Макс', 'redeemed', 5 * MIN, lena.id],
+    [45 * MIN, 'Апероль-шприц', 1, 'Тимур', 'Катя', 'paid'],
+    [56 * MIN, 'Домашний лимонад', 1, 'Оля', 'Влад', 'redeemed', 14 * MIN, olga.id],
+    [2 * HOUR, 'Эспрессо-мартини', 1, 'Саша', 'Ника', 'paid'],
+    [20 * HOUR, 'Текила', 3, 'Гоша', 'Дина', 'paid'],
+    [50 * HOUR, 'Маргарита', 1, 'Ира', 'Паша', 'expired'],
+    [74 * HOUR, 'Просекко', 1, 'Лёша', 'Маша', 'refunded', undefined, undefined, 'Позиция закончилась'],
+  ];
+
+  // Фиксированные коды, чтобы удобно тестировать ручной ввод
+  const codes = ['482917', '111222', '333444', '555666', '777888', '120034', '909090', '246810', '135791'];
+  const now = Date.now();
+  for (const [index, [ago, title, qty, from, to, status, redeemedAfter, by, reason]] of rows.entries()) {
+    const price = menu.find(([t]) => t === title)![1];
+    const amount = price * qty;
+    const paidAt = new Date(now - ago);
+    await prisma.gift.create({
+      data: {
+        venueId,
+        menuItemId: items.get(title)!,
+        senderId: users.get(from)!,
+        recipientId: users.get(to)!,
+        quantity: qty,
+        amount,
+        commission: Math.round(amount * 0.08),
+        status,
+        qrToken: newQrToken(),
+        code: codes[index] ?? (await newGiftCode(prisma, venueId)),
+        createdAt: paidAt,
+        paidAt,
+        expiresAt: new Date(paidAt.getTime() + 24 * HOUR),
+        redeemedAt: redeemedAfter ? new Date(paidAt.getTime() + redeemedAfter) : null,
+        redeemedById: by ?? null,
+        refundReason: reason ?? null,
+      },
+    });
+  }
+
+  const waiting = await prisma.gift.findMany({ where: { venueId, status: 'paid' }, select: { code: true }, orderBy: { createdAt: 'desc' } });
+  console.log(`Коды ждущих угощений для проверки: ${waiting.map((g) => g.code).join(', ')}`);
 }
 
 main()
