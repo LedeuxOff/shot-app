@@ -1,5 +1,8 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from './prisma/prisma.module';
+import { RedisModule } from './redis/redis.module';
+import { CommonModule } from './common/common.module';
+import { OrgAuthModule } from './modules/org-auth/org-auth.module';
 import { HealthModule } from './modules/health/health.module';
 import { SettingsModule } from './modules/settings/settings.module';
 
@@ -13,6 +16,6 @@ import { SettingsModule } from './modules/settings/settings.module';
  * moderation, admin, notifications (очередь BullMQ).
  */
 @Module({
-  imports: [PrismaModule, HealthModule, SettingsModule],
+  imports: [PrismaModule, RedisModule, CommonModule, HealthModule, SettingsModule, OrgAuthModule],
 })
 export class AppModule {}

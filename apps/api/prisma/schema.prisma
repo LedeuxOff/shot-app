@@ -66,6 +66,7 @@ model Venue {
   /// Точка на карте: geography(Point, 4326), индекс GIST — через миграцию
   location  Unsupported("geography(Point, 4326)")?
   capacity  Int
+  logoUrl   String?
   status    VenueStatus @default(pending)
   plan      VenuePlan   @default(basic)
   planUntil DateTime?
@@ -81,23 +82,55 @@ model Venue {
   @@index([status])
 }
 
-/// Сотрудник заведения: свой логин на каждое заведение
-model VenueMember {
+/// Учётная запись кабинета. У владельца сети — одна на все его заведения;
+/// у сотрудника — отдельная на каждое заведение, где он работает.
+model OrgAccount {
   id                 String    @id @default(cuid())
-  venueId            String
   login              String    @unique
   passwordHash       String
   mustChangePassword Boolean   @default(true)
   name               String
+  /// Обязателен для владельца — на него приходит код входа
   phone              String?
-  role               VenueRole
   createdAt          DateTime  @default(now())
   disabledAt         DateTime?
 
+  memberships VenueMember[]
+  sessions    OrgSession[]
+}
+
+/// Роль учётной записи в конкретном заведении
+model VenueMember {
+  id         String    @id @default(cuid())
+  accountId  String
+  venueId    String
+  role       VenueRole
+  createdAt  DateTime  @default(now())
+  disabledAt DateTime?
+
+  account OrgAccount  @relation(fields: [accountId], references: [id])
   venue   Venue       @relation(fields: [venueId], references: [id])
   actions ActionLog[]
 
+  @@unique([accountId, venueId])
   @@index([venueId])
+}
+
+/// Refresh-сессия кабинета (храним только хеш токена)
+model OrgSession {
+  id        String    @id @default(cuid())
+  accountId String
+  tokenHash String    @unique
+  venueId   String?
+  userAgent String?
+  ip        String?
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+
+  account OrgAccount @relation(fields: [accountId], references: [id])
+
+  @@index([accountId])
 }
 
 /// Кто что сделал в аккаунте организации

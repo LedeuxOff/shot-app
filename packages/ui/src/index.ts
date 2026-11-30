@@ -5,3 +5,4 @@ export { Badge, type BadgeTone } from './components/Badge';
 export { Toggle, type ToggleProps } from './components/Toggle';
 export { Field, type FieldProps } from './components/Field';
 export { Segmented, type SegmentedProps } from './components/Segmented';
+export { ToastProvider, useToast, type ToastTone } from './components/Toast';

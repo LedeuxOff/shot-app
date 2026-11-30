@@ -4,7 +4,15 @@ import { NAV } from '@/app/nav';
 import { useSession } from '@/app/session';
 import { Icon } from '@/components/Icon';
 
-export function SideNav({ compact = false, onNavigate }: { compact?: boolean; onNavigate?: () => void }) {
+type Variant = 'wide' | 'compact' | 'drawer';
+
+const item: Record<Variant, string> = {
+  wide: 'h-11 gap-3 px-3 text-sm',
+  compact: 'h-11 justify-center text-sm',
+  drawer: 'h-[46px] gap-3.5 px-3 text-[15px]',
+};
+
+export function SideNav({ variant = 'wide', onNavigate }: { variant?: Variant; onNavigate?: () => void }) {
   const { can } = useSession();
   const items = NAV.filter((n) => !n.permission || can(n.permission));
   return (
@@ -15,18 +23,22 @@ export function SideNav({ compact = false, onNavigate }: { compact?: boolean; on
           to={n.to}
           end={n.to === '/'}
           onClick={onNavigate}
-          aria-label={compact ? n.label : undefined}
-          title={compact ? n.label : undefined}
+          aria-label={variant === 'compact' ? n.label : undefined}
+          title={variant === 'compact' ? n.label : undefined}
           className={({ isActive }) =>
             cn(
-              'flex h-11 items-center gap-3 rounded-xl text-sm font-semibold no-underline transition',
-              compact ? 'justify-center' : 'px-3',
-              isActive ? 'bg-acc-soft text-acc-ink' : 'text-muted hover:bg-panel-2 hover:text-text',
+              'flex items-center rounded-xl font-semibold no-underline transition',
+              item[variant],
+              isActive
+                ? 'bg-acc-soft text-acc-ink'
+                : variant === 'drawer'
+                  ? 'text-text hover:bg-panel-2'
+                  : 'text-muted hover:bg-panel-2 hover:text-text',
             )
           }
         >
           <Icon name={n.icon} className="shrink-0" />
-          {!compact && <span>{n.label}</span>}
+          {variant !== 'compact' && <span>{n.label}</span>}
         </NavLink>
       ))}
     </nav>

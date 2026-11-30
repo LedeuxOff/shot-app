@@ -7,8 +7,9 @@ import { SessionProvider, useSession } from './session';
 import { NAV } from './nav';
 
 function RequireAuth() {
-  const { session } = useSession();
-  if (!session) return <Navigate to="/login" replace />;
+  const { status, session } = useSession();
+  if (status === 'loading') return <div className="min-h-dvh bg-bg" />;
+  if (!session || session.member.mustChangePassword) return <Navigate to="/login" replace />;
   return <Outlet />;
 }
 

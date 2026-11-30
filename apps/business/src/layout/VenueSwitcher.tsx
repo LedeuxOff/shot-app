@@ -3,8 +3,7 @@ import { cn } from '@shot/ui';
 import { useSession } from '@/app/session';
 import { Icon } from '@/components/Icon';
 
-const ROLE_LABEL = { owner: 'Владелец', admin: 'Администратор', bartender: 'Бармен' } as const;
-const PLAN_LABEL = { basic: 'Базовый', pro: 'Pro' } as const;
+import { PLAN_LABEL, ROLE_LABEL } from './labels';
 
 /** compact — иконка-кнопка для узкой полосы меню на планшете */
 export function VenueSwitcher({ compact = false }: { compact?: boolean }) {
@@ -38,8 +37,8 @@ export function VenueSwitcher({ compact = false }: { compact?: boolean }) {
         onClick={() => setOpen((o) => !o)}
         className={cn(
           'flex cursor-pointer items-center rounded-[14px] border text-left transition',
-          compact ? 'size-13 justify-center bg-input' : 'w-full gap-2.5 py-2 pr-2.5 pl-2',
-          open ? 'border-acc-ink bg-acc-soft' : 'border-line bg-input',
+          compact ? 'size-13 justify-center rounded-2xl bg-input' : 'w-full gap-2.5 py-2 pr-2.5 pl-2',
+          compact ? (open ? 'border-acc-ink' : 'border-line') : open ? 'border-line bg-acc-soft' : 'border-line bg-input',
         )}
       >
         <VenueAvatar initial={venue.initial} color={venue.color} size={compact ? 40 : 36} />
@@ -60,7 +59,7 @@ export function VenueSwitcher({ compact = false }: { compact?: boolean }) {
         <div
           role="menu"
           className={cn(
-            'absolute z-30 flex w-80 max-w-[calc(100vw-32px)] flex-col gap-0.5 rounded-2xl border border-line bg-panel p-2 shadow-2xl',
+            'absolute z-30 flex w-80 max-w-[calc(100vw-32px)] flex-col gap-0.5 rounded-2xl border border-line bg-panel p-2 shadow-[0_18px_50px_rgb(0_0_0/0.35)]',
             compact ? 'top-0 left-[calc(100%+14px)]' : 'top-[calc(100%+8px)] left-0',
           )}
         >
@@ -73,7 +72,7 @@ export function VenueSwitcher({ compact = false }: { compact?: boolean }) {
               role="menuitem"
               type="button"
               onClick={() => {
-                setVenueId(v.id);
+                void setVenueId(v.id);
                 setOpen(false);
               }}
               className={cn(

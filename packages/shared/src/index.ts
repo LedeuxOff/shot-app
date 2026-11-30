@@ -1,3 +1,4 @@
 export * from './roles';
 export * from './settings';
 export * from './domain';
+export * from './org-auth';
