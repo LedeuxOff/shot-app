@@ -56,6 +56,7 @@ model User {
   giftsSent     Gift[]    @relation("GiftSender")
   giftsReceived Gift[]    @relation("GiftRecipient")
   checkIns      CheckIn[]
+  eventsGoing   EventGoing[]
 }
 
 /// Заведение = аккаунт организации (создаётся после одобрения заявки в админке)
@@ -94,6 +95,7 @@ model Venue {
   actions   ActionLog[]
   override  VenueOverride?
   photos    VenuePhoto[]
+  events    Event[]
 
   @@index([status])
 }
@@ -293,4 +295,56 @@ model VenueOverride {
   updatedAt DateTime @updatedAt
 
   venue Venue @relation(fields: [venueId], references: [id])
+}
+
+enum EventStatus {
+  draft
+  published
+  cancelled
+}
+
+enum EventEntry {
+  free
+  paid
+  deposit
+}
+
+/// Событие заведения (афиша). Время хранится в UTC, вводится в часовом поясе заведения
+model Event {
+  id              String      @id @default(cuid())
+  venueId         String
+  title           String
+  description     String?
+  coverKey        String?
+  startsAt        DateTime
+  endsAt          DateTime
+  entry           EventEntry  @default(free)
+  /// Цена входа или депозит, копейки
+  entryPrice      Int?
+  status          EventStatus @default(draft)
+  pushToFollowers Boolean     @default(false)
+  pushSentAt      DateTime?
+  views           Int         @default(0)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @default(now()) @updatedAt
+  cancelledAt     DateTime?
+
+  venue Venue        @relation(fields: [venueId], references: [id])
+  going EventGoing[]
+
+  @@index([venueId, status, startsAt])
+  @@index([status, startsAt])
+}
+
+/// Гость нажал «Пойду»
+model EventGoing {
+  eventId   String
+  userId    String
+  createdAt DateTime @default(now())
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@id([eventId, userId])
+  @@index([userId])
 }

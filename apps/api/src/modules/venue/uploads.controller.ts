@@ -28,7 +28,7 @@ export class UploadsController {
 
   @Post()
   async create(@CurrentOrg() org: OrgPrincipal, @Body(new ZodPipe(UploadSchema)) body: z.infer<typeof UploadSchema>): Promise<UploadTicket> {
-    const needed = body.kind === 'menu' ? 'menu.manage' : 'team.manage';
+    const needed = body.kind === 'menu' || body.kind === 'event' ? 'menu.manage' : 'team.manage';
     if (!VENUE_ROLE_PERMISSIONS[org.role].includes(needed)) throw new ForbiddenException('Недостаточно прав');
     await this.limits.hit(`upload:${org.memberId}`, 60, 3600);
     return this.storage.presign(org.venueId, body.kind, body.contentType, body.size);

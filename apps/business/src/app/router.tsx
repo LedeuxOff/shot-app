@@ -7,6 +7,7 @@ import { GiftsPage } from '@/pages/GiftsPage';
 import { MenuPage } from '@/pages/MenuPage';
 import { StaffPage } from '@/pages/StaffPage';
 import { ProfilePage } from '@/pages/ProfilePage';
+import { EventsPage } from '@/pages/EventsPage';
 import { StaffDetailPage } from '@/pages/StaffDetailPage';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { SessionProvider, useSession } from './session';
@@ -49,10 +50,11 @@ export const router = createBrowserRouter([
               { index: true, element: <OverviewPage /> },
               { path: 'gifts', element: <RequirePermission path="/gifts"><GiftsPage /></RequirePermission> },
               { path: 'menu', element: <RequirePermission path="/menu"><MenuPage /></RequirePermission> },
+              { path: 'events', element: <RequirePermission path="/events"><EventsPage /></RequirePermission> },
               { path: 'profile', element: <RequirePermission path="/profile"><ProfilePage /></RequirePermission> },
               { path: 'staff', element: <RequirePermission path="/staff"><StaffPage /></RequirePermission> },
               { path: 'staff/:id', element: <RequirePermission path="/staff"><StaffDetailPage /></RequirePermission> },
-              ...NAV.filter((n) => !['/', '/gifts', '/menu', '/staff', '/profile'].includes(n.to)).map((n) => ({
+              ...NAV.filter((n) => !['/', '/gifts', '/menu', '/staff', '/profile', '/events'].includes(n.to)).map((n) => ({
                 path: n.to.slice(1),
                 element: (
                   <RequirePermission path={n.to}>

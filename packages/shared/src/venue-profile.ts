@@ -70,7 +70,7 @@ export interface OrgVenuePatch {
   logoKey?: string | null;
 }
 
-export const UPLOAD_KINDS = ['cover', 'logo', 'photo', 'menu'] as const;
+export const UPLOAD_KINDS = ['cover', 'logo', 'photo', 'menu', 'event'] as const;
 export type UploadKind = (typeof UPLOAD_KINDS)[number];
 export const UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export const UPLOAD_MAX_BYTES = 10 * 1024 * 1024;

@@ -23,6 +23,16 @@ export function actionText(action: string, meta: unknown): string {
       return `Доступ отключён: ${s('name')}`;
     case 'staff.enable':
       return `Доступ включён: ${s('name')}`;
+    case 'event.publish':
+      return `Публикация события «${s('title')}»`;
+    case 'event.draft':
+      return `Черновик события «${s('title')}»`;
+    case 'event.update':
+      return `Правка события «${s('title')}»`;
+    case 'event.cancel':
+      return `Отмена события «${s('title')}»`;
+    case 'event.delete':
+      return `Удаление черновика «${s('title')}»`;
     case 'venue.update':
       return 'Правка профиля заведения';
     case 'venue.photo.add':

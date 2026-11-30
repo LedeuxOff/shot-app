@@ -5,6 +5,7 @@
 import { PrismaClient, type VenueRole } from '@prisma/client';
 import { hash } from '@node-rs/argon2';
 import { newGiftCode, newQrToken } from '../src/modules/gifts/gift-code';
+import { localToUtc, utcToLocal } from '../src/common/business-day';
 
 const prisma = new PrismaClient();
 const PASSWORD = 'shot12345';
@@ -57,6 +58,7 @@ async function main() {
   }
 
   await seedGifts();
+  await seedEvents();
 
   console.log(`Seed готов. Логины: ${accounts.map((a) => a.login).join(', ')} · пароль: ${PASSWORD}`);
 }
@@ -146,6 +148,39 @@ async function seedGifts() {
 
   const waiting = await prisma.gift.findMany({ where: { venueId, status: 'paid' }, select: { code: true }, orderBy: { createdAt: 'desc' } });
   console.log(`Коды ждущих угощений для проверки: ${waiting.map((g) => g.code).join(', ')}`);
+}
+
+/** Афиша «Полночь · Покровка»: даты считаются от сегодняшнего дня */
+async function seedEvents() {
+  const venueId = 'seed_v1';
+  if (await prisma.event.count({ where: { venueId } })) return;
+  const tz = 'Europe/Moscow';
+  const day = (offset: number) => utcToLocal(new Date(Date.now() + offset * 86_400_000), tz).date;
+
+  type Row = [title: string, dayOffset: number, start: string, end: string, entry: 'free' | 'paid' | 'deposit', price: number | null, status: 'published' | 'draft', going: number, description: string];
+  const rows: Row[] = [
+    ['Ночной джаз-сет', 0, '23:00', '02:00', 'free', null, 'published', 12, 'Трио играет стандарты и немного своего. Столы не бронируем — приходите к 22:30, чтобы занять место у сцены.'],
+    ['DJ Nikolaev — house до утра', 4, '23:00', '06:00', 'paid', 50_000, 'published', 16, 'Пятничный house-сет. После 02:00 — только по фейс-контролю.'],
+    ['Мастер-класс по негрони', 10, '19:00', '21:00', 'deposit', 150_000, 'published', 6, 'Главный бармен покажет три вариации негрони.'],
+    ['Караоке-баттл', -3, '21:00', '03:00', 'free', null, 'published', 9, ''],
+    ['Хэллоуин в подвале', -30, '22:00', '06:00', 'paid', 70_000, 'published', 14, ''],
+    ['Рождественский квиз', 24, '20:00', '23:00', 'free', null, 'draft', 0, 'Шесть раундов, команды до 6 человек.'],
+  ];
+  const users = await prisma.user.findMany({ select: { id: true }, take: 16 });
+
+  for (const [title, offset, start, end, entry, entryPrice, status, going, description] of rows) {
+    const date = day(offset);
+    const startsAt = localToUtc(date, start, tz);
+    let endsAt = localToUtc(date, end, tz);
+    if (endsAt <= startsAt) endsAt = new Date(endsAt.getTime() + 86_400_000);
+    await prisma.event.create({
+      data: {
+        venueId, title, description: description || null, startsAt, endsAt, entry, entryPrice, status,
+        views: going * 37,
+        going: { create: users.slice(0, going).map((u) => ({ userId: u.id })) },
+      },
+    });
+  }
 }
 
 main()

@@ -9,6 +9,7 @@ import { MenuModule } from './modules/menu/menu.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { StorageModule } from './modules/storage/storage.module';
 import { VenueModule } from './modules/venue/venue.module';
+import { EventsModule } from './modules/events/events.module';
 import { HealthModule } from './modules/health/health.module';
 import { SettingsModule } from './modules/settings/settings.module';
 
@@ -22,6 +23,6 @@ import { SettingsModule } from './modules/settings/settings.module';
  * moderation, admin, notifications (очередь BullMQ).
  */
 @Module({
-  imports: [PrismaModule, RedisModule, CommonModule, HealthModule, SettingsModule, AuditModule, OrgAuthModule, GiftsModule, MenuModule, StaffModule, StorageModule, VenueModule],
+  imports: [PrismaModule, RedisModule, CommonModule, HealthModule, SettingsModule, AuditModule, OrgAuthModule, GiftsModule, MenuModule, StaffModule, StorageModule, VenueModule, EventsModule],
 })
 export class AppModule {}

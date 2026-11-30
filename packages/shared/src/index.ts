@@ -6,3 +6,4 @@ export * from './gifts';
 export * from './menu';
 export * from './staff';
 export * from './venue-profile';
+export * from './events';
