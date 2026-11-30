@@ -1,8 +1,10 @@
+import type { ReactNode } from 'react';
 import { createBrowserRouter, Navigate, Outlet } from 'react-router';
 import { AppShell } from '@/layout/AppShell';
 import { LoginPage } from '@/pages/LoginPage';
 import { OverviewPage } from '@/pages/OverviewPage';
 import { GiftsPage } from '@/pages/GiftsPage';
+import { MenuPage } from '@/pages/MenuPage';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { SessionProvider, useSession } from './session';
 import { NAV } from './nav';
@@ -12,6 +14,14 @@ function RequireAuth() {
   if (status === 'loading') return <div className="min-h-dvh bg-bg" />;
   if (!session || session.member.mustChangePassword) return <Navigate to="/login" replace />;
   return <Outlet />;
+}
+
+/** Раздел недоступен роли — уводим на «Обзор» (пункт и так скрыт в меню) */
+function RequirePermission({ path, children }: { path: string; children: ReactNode }) {
+  const { can } = useSession();
+  const permission = NAV.find((n) => n.to === path)?.permission;
+  if (permission && !can(permission)) return <Navigate to="/" replace />;
+  return children;
 }
 
 function Root() {
@@ -34,10 +44,15 @@ export const router = createBrowserRouter([
             element: <AppShell />,
             children: [
               { index: true, element: <OverviewPage /> },
-              { path: 'gifts', element: <GiftsPage /> },
-              ...NAV.filter((n) => n.to !== '/' && n.to !== '/gifts').map((n) => ({
+              { path: 'gifts', element: <RequirePermission path="/gifts"><GiftsPage /></RequirePermission> },
+              { path: 'menu', element: <RequirePermission path="/menu"><MenuPage /></RequirePermission> },
+              ...NAV.filter((n) => !['/', '/gifts', '/menu'].includes(n.to)).map((n) => ({
                 path: n.to.slice(1),
-                element: <PlaceholderPage title={n.label} />,
+                element: (
+                  <RequirePermission path={n.to}>
+                    <PlaceholderPage title={n.label} />
+                  </RequirePermission>
+                ),
               })),
             ],
           },

@@ -58,18 +58,21 @@ async function seedGifts() {
   if (await prisma.gift.count({ where: { venueId } })) return;
 
   const menu = [
-    ['Негрони', 65_000],
-    ['Шот «Полночь»', 30_000],
-    ['Апероль-шприц', 70_000],
-    ['Домашний лимонад', 35_000],
-    ['Эспрессо-мартини', 75_000],
-    ['Текила', 35_000],
-    ['Маргарита', 69_000],
-    ['Просекко', 60_000],
+    ['Негрони', 65_000, 'cocktail', '120 мл', 'Джин, кампари, красный вермут. Классика, горько-сладкий.', true],
+    ['Апероль-шприц', 70_000, 'cocktail', '250 мл', 'Апероль, просекко, содовая и долька апельсина.', true],
+    ['Эспрессо-мартини', 75_000, 'cocktail', '120 мл', 'Водка, свежий эспрессо и кофейный ликёр.', true],
+    ['Маргарита', 69_000, 'cocktail', '150 мл', 'Текила, трипл-сек, лайм, солёный край.', true],
+    ['Шот «Полночь»', 30_000, 'shot', '40 мл', 'Фирменный шот бара: ром, маракуйя, перец чили.', true],
+    ['Текила', 35_000, 'shot', '40 мл', 'С лаймом и солью.', true],
+    ['Б-52', 40_000, 'shot', '50 мл', 'Слоистый горящий шот.', false],
+    ['Мохито б/а', 45_000, 'soft', '300 мл', 'Лайм, мята, тростниковый сахар, содовая.', true],
+    ['Домашний лимонад', 35_000, 'soft', '400 мл', 'Лимон, розмарин, мёд.', true],
+    ['Лагер', 42_000, 'wine', '0,5 л', 'Разливное светлое.', false],
+    ['Просекко', 60_000, 'wine', 'бокал 150 мл', 'Сухое игристое, Италия.', true],
   ] as const;
   const items = new Map<string, string>();
-  for (const [i, [title, price]] of menu.entries()) {
-    const item = await prisma.menuItem.create({ data: { venueId, title, price, sort: i } });
+  for (const [i, [title, price, category, volume, description, available]] of menu.entries()) {
+    const item = await prisma.menuItem.create({ data: { venueId, title, price, category, volume, description, available, sort: i } });
     items.set(title, item.id);
   }
 

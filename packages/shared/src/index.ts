@@ -3,3 +3,4 @@ export * from './settings';
 export * from './domain';
 export * from './org-auth';
 export * from './gifts';
+export * from './menu';

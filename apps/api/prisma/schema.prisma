@@ -152,15 +152,29 @@ model ActionLog {
   @@index([venueId, createdAt(sort: Desc)])
 }
 
+enum MenuCategory {
+  cocktail
+  shot
+  soft
+  wine
+}
+
+/// Позиция меню. available — «можно подарить» в приложении
 model MenuItem {
-  id        String    @id @default(cuid())
-  venueId   String
-  title     String
-  price     Int
-  available Boolean   @default(true)
-  sort      Int       @default(0)
-  createdAt DateTime  @default(now())
-  deletedAt DateTime?
+  id          String       @id @default(cuid())
+  venueId     String
+  title       String
+  category    MenuCategory @default(cocktail)
+  /// Цена в копейках; в угощении фиксируется на момент покупки
+  price       Int
+  volume      String?
+  description String?
+  photoUrl    String?
+  available   Boolean      @default(true)
+  sort        Int          @default(0)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @default(now()) @updatedAt
+  deletedAt   DateTime?
 
   venue Venue  @relation(fields: [venueId], references: [id])
   gifts Gift[]
