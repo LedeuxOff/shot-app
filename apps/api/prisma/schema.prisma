@@ -465,6 +465,7 @@ model PostComment {
 enum ApplicationStatus {
   draft
   submitted
+  rework
   approved
   rejected
 }
@@ -482,8 +483,70 @@ model VenueApplication {
   reviewedBy   String?
   rejectReason String?
   venueId      String?           @unique
+  assigneeId   String?
+  /// Отмеченные модератором ручные проверки (MANUAL_CHECKS)
+  checks       String[]          @default([])
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @default(now()) @updatedAt
 
+  assignee StaffAccount? @relation(fields: [assigneeId], references: [id])
+
   @@index([status, submittedAt])
+}
+
+enum StaffRole {
+  superadmin
+  moderator
+  support
+  finance
+}
+
+/// Сотрудник команды Shot (админ-панель). Вход: почта + пароль + TOTP
+model StaffAccount {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  role         StaffRole
+  passwordHash String
+  /// Секрет TOTP (base32); null — 2FA ещё не привязана
+  totpSecret   String?
+  lastSeenAt   DateTime?
+  createdAt    DateTime  @default(now())
+  disabledAt   DateTime?
+
+  sessions     StaffSession[]
+  actions      StaffActionLog[]
+  applications VenueApplication[]
+}
+
+model StaffSession {
+  id        String    @id @default(cuid())
+  staffId   String
+  tokenHash String    @unique
+  userAgent String?
+  ip        String?
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+
+  staff StaffAccount @relation(fields: [staffId], references: [id])
+
+  @@index([staffId])
+}
+
+/// Журнал действий команды Shot: каждое решение и вход
+model StaffActionLog {
+  id         String   @id @default(cuid())
+  staffId    String
+  action     String
+  targetType String?
+  targetId   String?
+  meta       Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  staff StaffAccount @relation(fields: [staffId], references: [id])
+
+  @@index([targetType, targetId, createdAt(sort: Desc)])
+  @@index([staffId, createdAt(sort: Desc)])
 }

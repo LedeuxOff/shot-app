@@ -10,3 +10,4 @@ export * from './events';
 export * from './reviews';
 export * from './posts';
 export * from './applications';
+export * from './admin';

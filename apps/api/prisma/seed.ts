@@ -57,6 +57,7 @@ async function main() {
     }
   }
 
+  await seedStaff();
   await seedGifts();
   await seedEvents();
   await seedReviews();
@@ -264,6 +265,19 @@ async function seedPosts() {
       data: { venueId, authorId: lena.id, kind: 'story', mediaKey: `venues/${venueId}/story/seed-${i}.jpg`, views: views!, createdAt, expiresAt: new Date(createdAt.getTime() + 24 * 3600_000) },
     });
   }
+}
+
+/** Команда Shot: суперадмин для входа в админку. 2FA привяжется при первом входе */
+async function seedStaff() {
+  const passwordHash = await hash(PASSWORD);
+  for (const [email, name, role] of [
+    ['admin@shot-app.ru', 'Аня Ким', 'superadmin'],
+    ['moderator@shot-app.ru', 'Олег Ли', 'moderator'],
+    ['support@shot-app.ru', 'Ира Ветрова', 'support'],
+  ] as const) {
+    await prisma.staffAccount.upsert({ where: { email }, update: {}, create: { email, name, role, passwordHash } });
+  }
+  console.log(`Админка: admin@shot-app.ru / ${PASSWORD} (при первом входе — привязка аутентификатора)`);
 }
 
 main()

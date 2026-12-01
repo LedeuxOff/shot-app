@@ -84,8 +84,8 @@ export class JoinService {
     await this.assertOwnFiles(app.id, data);
     const saved = await this.prisma.venueApplication.update({
       where: { id: app.id },
-      // отклонённую заявку можно поправить — она снова становится черновиком
-      data: { step, data: data as object, status: 'draft' },
+      // на доработке статус сохраняем, чтобы владелец видел причину до повторной отправки
+      data: { step, data: data as object, status: app.status === 'rework' ? 'rework' : 'draft' },
     });
     return this.toDto(saved);
   }
@@ -114,6 +114,7 @@ export class JoinService {
     if (!app) throw new BadRequestException('Заявка не найдена');
     if (app.status === 'submitted') throw new BadRequestException('Заявка уже на проверке');
     if (app.status === 'approved') throw new BadRequestException('Заявка одобрена — войдите в кабинет');
+    if (app.status === 'rejected') throw new BadRequestException('Заявка отклонена');
     return app;
   }
 

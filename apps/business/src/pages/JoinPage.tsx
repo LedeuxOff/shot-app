@@ -164,7 +164,7 @@ function Wizard({ onLogout }: { onLogout: () => void }) {
     );
   }
 
-  if (app.status === 'submitted' || app.status === 'approved') return <Status app={app} onLogout={onLogout} />;
+  if (app.status === 'submitted' || app.status === 'approved' || app.status === 'rejected') return <Status app={app} onLogout={onLogout} />;
 
   const set = (fn: (d: ApplicationData) => ApplicationData) => {
     dirty.current = true;
@@ -209,8 +209,8 @@ function Wizard({ onLogout }: { onLogout: () => void }) {
         </Button>
       </TopBar>
 
-      {app.status === 'rejected' && (
-        <div className="rounded-[14px] border border-bad/30 bg-bad-bg px-4 py-3 text-sm leading-[1.45]">
+      {app.status === 'rework' && (
+        <div className="rounded-[14px] border border-warn/30 bg-warn-bg px-4 py-3 text-sm leading-[1.45]">
           <b>Заявку вернули на доработку.</b> {app.rejectReason ?? 'Проверьте данные и отправьте снова.'}
         </div>
       )}
@@ -325,6 +325,7 @@ function Wizard({ onLogout }: { onLogout: () => void }) {
 
 function Status({ app, onLogout }: { app: Application; onLogout: () => void }) {
   const approved = app.status === 'approved';
+  const rejected = app.status === 'rejected';
   return (
     <>
       <TopBar>
@@ -334,12 +335,19 @@ function Status({ app, onLogout }: { app: Application; onLogout: () => void }) {
       </TopBar>
       <main className="flex flex-1 items-center justify-center py-10">
         <div className="flex w-full max-w-[480px] flex-col items-center gap-4 rounded-[18px] border border-line bg-panel p-7 text-center">
-          <span className={cn('flex size-14 items-center justify-center rounded-full text-2xl font-black', approved ? 'bg-ok text-bg' : 'bg-acc-soft text-acc-ink')}>
-            {approved ? '✓' : '…'}
+          <span
+            className={cn(
+              'flex size-14 items-center justify-center rounded-full text-2xl font-black',
+              approved ? 'bg-ok text-bg' : rejected ? 'bg-bad-bg text-bad' : 'bg-acc-soft text-acc-ink',
+            )}
+          >
+            {approved ? '✓' : rejected ? '✕' : '…'}
           </span>
-          <h1 className="m-0 font-display text-2xl font-bold">{approved ? 'Заведение подключено' : 'Заявка на проверке'}</h1>
+          <h1 className="m-0 font-display text-2xl font-bold">{approved ? 'Заведение подключено' : rejected ? 'Заявка отклонена' : 'Заявка на проверке'}</h1>
           <p className="m-0 text-[15px] leading-[1.5] text-muted">
-            {approved
+            {rejected
+              ? (app.rejectReason ?? 'Если считаете, что это ошибка, напишите в поддержку Shot.')
+              : approved
               ? 'Логин и временный пароль от кабинета отправили SMS на телефон владельца.'
               : `«${app.data.venue.name}» проверяем — обычно до одного рабочего дня. Пришлём SMS на ${app.phone.slice(0, 2)} ••• •••-••-${app.phone.slice(-2)}, когда всё будет готово.`}
           </p>

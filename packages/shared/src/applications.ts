@@ -12,7 +12,8 @@ export const VENUE_FORMATS = ['Бар', 'Коктейльный бар', 'Клу
 export const JOIN_STEPS = ['company', 'venue', 'payout', 'menu', 'review'] as const;
 export type JoinStep = (typeof JOIN_STEPS)[number];
 
-export type ApplicationStatus = 'draft' | 'submitted' | 'approved' | 'rejected';
+/** rework — вернули на доработку (можно править и отправить снова), rejected — отказ окончательный */
+export type ApplicationStatus = 'draft' | 'submitted' | 'rework' | 'approved' | 'rejected';
 
 /** Старые черновики хранили часы по группам дней (Пн–Чт, Пт–Сб, Вс) — разворачиваем в 7 дней */
 export const expandHours = (h: DayHours[]): DayHours[] =>
