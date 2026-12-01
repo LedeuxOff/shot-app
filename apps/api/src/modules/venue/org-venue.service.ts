@@ -5,6 +5,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { StorageService } from '../storage/storage.service';
 import type { OrgPrincipal } from '../org-auth/org-auth.types';
+import { venueRating } from '../reviews/org-reviews.service';
 
 const DEFAULT_HOURS: DayHours[] = Array.from({ length: 7 }, () => ({ open: true, from: '18:00', to: '02:00' }));
 
@@ -22,8 +23,9 @@ export class OrgVenueService {
       include: { photos: { orderBy: [{ sort: 'asc' }, { createdAt: 'asc' }] } },
     });
     if (!v) throw new NotFoundException('Заведение не найдено');
-    // TODO: рейтинг и отзывы — когда появится модуль reviews; «на карте» — когда заполнена геоточка
+    // TODO: «на карте» — когда заполнена геоточка
     const onMap = v.status === 'active';
+    const { rating, count } = await venueRating(this.prisma, venueId);
     return {
       id: v.id,
       name: v.name,
@@ -40,16 +42,16 @@ export class OrgVenueService {
       coverUrl: this.storage.url(v.coverKey),
       logoUrl: this.storage.url(v.logoKey),
       photos: v.photos.map((p) => ({ id: p.id, url: this.storage.url(p.key) })),
-      rating: null,
-      reviews: 0,
+      rating,
+      reviews: count,
       onMap,
     };
   }
 
   async update(actor: OrgPrincipal, patch: OrgVenuePatch): Promise<OrgVenueProfile> {
     const { coverKey, logoKey, hours, ...rest } = patch;
-    if (coverKey) await this.storage.assertUploaded(actor.venueId, 'cover', coverKey);
-    if (logoKey) await this.storage.assertUploaded(actor.venueId, 'logo', logoKey);
+    if (coverKey) await this.storage.assertUploaded(`venues/${actor.venueId}`, 'cover', coverKey);
+    if (logoKey) await this.storage.assertUploaded(`venues/${actor.venueId}`, 'logo', logoKey);
 
     const data: Prisma.VenueUpdateInput = {
       ...rest,
@@ -64,7 +66,7 @@ export class OrgVenueService {
   }
 
   async addPhoto(actor: OrgPrincipal, key: string): Promise<OrgVenueProfile> {
-    await this.storage.assertUploaded(actor.venueId, 'photo', key);
+    await this.storage.assertUploaded(`venues/${actor.venueId}`, 'photo', key);
     const count = await this.prisma.venuePhoto.count({ where: { venueId: actor.venueId } });
     if (count >= VENUE_LIMITS.photos) throw new BadRequestException(`Можно добавить до ${VENUE_LIMITS.photos} фото`);
     await this.prisma.venuePhoto.create({ data: { venueId: actor.venueId, key, sort: count } });

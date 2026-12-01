@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
-import { CreateBucketCommand, HeadBucketCommand, HeadObjectCommand, PutBucketPolicyCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { CopyObjectCommand, CreateBucketCommand, HeadBucketCommand, HeadObjectCommand, PutBucketPolicyCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomUUID } from 'node:crypto';
 import type { UploadKind, UploadTicket } from '@shot/shared';
@@ -49,8 +49,9 @@ export class StorageService implements OnModuleInit {
     }
   }
 
-  async presign(venueId: string, kind: UploadKind, contentType: keyof typeof EXT, size: number): Promise<UploadTicket> {
-    const key = `venues/${venueId}/${kind}/${randomUUID()}.${EXT[contentType]}`;
+  /** prefix — владелец файла: venues/<id> или applications/<id> */
+  async presign(prefix: string, kind: UploadKind, contentType: keyof typeof EXT, size: number): Promise<UploadTicket> {
+    const key = `${prefix}/${kind}/${randomUUID()}.${EXT[contentType]}`;
     const uploadUrl = await getSignedUrl(
       this.s3,
       // тип и размер входят в подпись — загрузить другое по этой ссылке не выйдет.
@@ -61,15 +62,20 @@ export class StorageService implements OnModuleInit {
     return { key, uploadUrl, publicUrl: this.url(key) };
   }
 
+  /** Перенос файла заявки в папку заведения после одобрения */
+  async copy(from: string, to: string): Promise<void> {
+    await this.s3.send(new CopyObjectCommand({ Bucket: env.S3_BUCKET, CopySource: `${env.S3_BUCKET}/${from}`, Key: to }));
+  }
+
   url(key: string): string;
   url(key: string | null | undefined): string | null;
   url(key: string | null | undefined): string | null {
     return key ? `${env.S3_PUBLIC_URL}/${key}` : null;
   }
 
-  /** Ключ из этого заведения и нужного типа, и файл действительно загружен */
-  async assertUploaded(venueId: string, kind: UploadKind, key: string): Promise<void> {
-    if (!key.startsWith(`venues/${venueId}/${kind}/`)) throw new BadRequestException('Файл не найден — загрузите его заново');
+  /** Ключ того же владельца и нужного типа, и файл действительно загружен */
+  async assertUploaded(prefix: string, kind: UploadKind, key: string): Promise<void> {
+    if (!key.startsWith(`${prefix}/${kind}/`)) throw new BadRequestException('Файл не найден — загрузите его заново');
     try {
       await this.s3.send(new HeadObjectCommand({ Bucket: env.S3_BUCKET, Key: key }));
     } catch {

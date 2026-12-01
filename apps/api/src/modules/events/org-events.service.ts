@@ -123,7 +123,7 @@ export class OrgEventsService {
     }
     if (current?.pushSentAt) push = true; // уже отправленный пуш не отменить
 
-    if (input.coverKey) await this.storage.assertUploaded(actor.venueId, 'event', input.coverKey);
+    if (input.coverKey) await this.storage.assertUploaded(`venues/${actor.venueId}`, 'event', input.coverKey);
 
     return {
       title: input.title.trim(),

@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Navigate, useNavigate } from 'react-router';
+import { Link, Navigate, useNavigate } from 'react-router';
 import { Button, Field, useToast } from '@shot/ui';
 import { PASSWORD_MIN_LENGTH, type OrgLoginResponse, type OrgTokenResponse } from '@shot/shared';
 import { lastVenueId, useSession } from '@/app/session';
@@ -100,6 +100,12 @@ export function LoginPage() {
             <Button type="submit" size="lg" block disabled={busy || !login || !password}>
               {busy ? 'Входим…' : 'Войти'}
             </Button>
+          </div>
+          <div className="flex flex-wrap justify-center gap-2 border-t border-line pt-5 text-sm">
+            <span className="text-muted">Ещё не с нами?</span>
+            <Link to="/join" className="font-bold text-acc-ink no-underline">
+              Подключить заведение
+            </Link>
           </div>
         </form>
       )}

@@ -57,6 +57,10 @@ model User {
   giftsReceived Gift[]    @relation("GiftRecipient")
   checkIns      CheckIn[]
   eventsGoing   EventGoing[]
+  reviews       Review[]
+  postViews     PostView[]
+  postLikes     PostLike[]
+  postComments  PostComment[]
 }
 
 /// Заведение = аккаунт организации (создаётся после одобрения заявки в админке)
@@ -74,6 +78,8 @@ model Venue {
   avgCheck     String?
   ageLimit     Int      @default(18)
   features     String[] @default([])
+  /// «Бар», «Коктейльный бар»… — показывается под названием
+  formats      String[] @default([])
   /// 7 дней с понедельника: [{ open, from: "18:00", to: "02:00" }]
   hours        Json?
   entranceHint String?
@@ -96,6 +102,8 @@ model Venue {
   override  VenueOverride?
   photos    VenuePhoto[]
   events    Event[]
+  reviews   Review[]
+  posts     Post[]
 
   @@index([status])
 }
@@ -144,6 +152,8 @@ model VenueMember {
   venue         Venue       @relation(fields: [venueId], references: [id])
   actions       ActionLog[]
   giftsRedeemed Gift[]      @relation("GiftRedeemedBy")
+  reviewReplies Review[]    @relation("ReviewRepliedBy")
+  posts         Post[]
 
   @@unique([accountId, venueId])
   @@index([venueId])
@@ -273,8 +283,9 @@ model CheckIn {
   extendedAt  DateTime?
   endedAt     DateTime?
 
-  user  User  @relation(fields: [userId], references: [id])
-  venue Venue @relation(fields: [venueId], references: [id])
+  user   User    @relation(fields: [userId], references: [id])
+  venue  Venue   @relation(fields: [venueId], references: [id])
+  review Review?
 
   @@index([venueId, endedAt])
   @@index([userId, endedAt])
@@ -347,4 +358,132 @@ model EventGoing {
 
   @@id([eventId, userId])
   @@index([userId])
+}
+
+/// Отзыв гостя. Оставить можно только по своему чек-ину — один отзыв на визит
+model Review {
+  id           String    @id @default(cuid())
+  venueId      String
+  userId       String
+  checkInId    String?   @unique
+  /// 0–10
+  score        Int
+  text         String?
+  createdAt    DateTime  @default(now())
+  replyText    String?
+  repliedAt    DateTime?
+  repliedById  String?
+  reportedAt   DateTime?
+  reportReason String?
+  /// Скрыт модерацией Shot
+  hiddenAt     DateTime?
+
+  venue     Venue        @relation(fields: [venueId], references: [id])
+  user      User         @relation(fields: [userId], references: [id])
+  checkIn   CheckIn?     @relation(fields: [checkInId], references: [id])
+  repliedBy VenueMember? @relation("ReviewRepliedBy", fields: [repliedById], references: [id])
+
+  @@index([venueId, createdAt(sort: Desc)])
+  @@index([venueId, score])
+}
+
+enum PostKind {
+  post
+  story
+}
+
+enum MediaType {
+  photo
+  video
+}
+
+/// Пост или сторис заведения. Выкладывает сотрудник из мобильного приложения
+model Post {
+  id          String    @id @default(cuid())
+  venueId     String
+  authorId    String?
+  kind        PostKind  @default(post)
+  mediaType   MediaType @default(photo)
+  mediaKey    String
+  previewKey  String?
+  durationSec Int?
+  caption     String?
+  /// Счётчик просмотров (инкремент из приложения), уникальные зрители — в PostView
+  views       Int       @default(0)
+  createdAt   DateTime  @default(now())
+  /// Для сторис — через 24 часа
+  expiresAt   DateTime?
+  deletedAt   DateTime?
+
+  venue    Venue         @relation(fields: [venueId], references: [id])
+  author   VenueMember?  @relation(fields: [authorId], references: [id])
+  viewers  PostView[]
+  likes    PostLike[]
+  comments PostComment[]
+
+  @@index([venueId, kind, createdAt(sort: Desc)])
+  @@index([kind, expiresAt])
+}
+
+model PostView {
+  postId   String
+  userId   String
+  viewedAt DateTime @default(now())
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id])
+
+  @@id([postId, userId])
+  @@index([userId, viewedAt])
+}
+
+model PostLike {
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id])
+
+  @@id([postId, userId])
+}
+
+model PostComment {
+  id        String    @id @default(cuid())
+  postId    String
+  userId    String
+  text      String
+  createdAt DateTime  @default(now())
+  hiddenAt  DateTime?
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([postId, createdAt(sort: Desc)])
+}
+
+enum ApplicationStatus {
+  draft
+  submitted
+  approved
+  rejected
+}
+
+/// Заявка на подключение заведения. Черновик сохраняется по шагам, после одобрения создаётся Venue + аккаунт владельца
+model VenueApplication {
+  id           String            @id @default(cuid())
+  phone        String            @unique
+  status       ApplicationStatus @default(draft)
+  step         String            @default("company")
+  /// ApplicationData из @shot/shared
+  data         Json
+  submittedAt  DateTime?
+  reviewedAt   DateTime?
+  reviewedBy   String?
+  rejectReason String?
+  venueId      String?           @unique
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @default(now()) @updatedAt
+
+  @@index([status, submittedAt])
 }

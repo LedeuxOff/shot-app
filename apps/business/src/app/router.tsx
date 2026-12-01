@@ -8,6 +8,9 @@ import { MenuPage } from '@/pages/MenuPage';
 import { StaffPage } from '@/pages/StaffPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { EventsPage } from '@/pages/EventsPage';
+import { ReviewsPage } from '@/pages/ReviewsPage';
+import { PostsPage } from '@/pages/PostsPage';
+import { JoinPage } from '@/pages/JoinPage';
 import { StaffDetailPage } from '@/pages/StaffDetailPage';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { SessionProvider, useSession } from './session';
@@ -41,6 +44,7 @@ export const router = createBrowserRouter([
     element: <Root />,
     children: [
       { path: '/login', element: <LoginPage /> },
+      { path: '/join', element: <JoinPage /> },
       {
         element: <RequireAuth />,
         children: [
@@ -50,11 +54,13 @@ export const router = createBrowserRouter([
               { index: true, element: <OverviewPage /> },
               { path: 'gifts', element: <RequirePermission path="/gifts"><GiftsPage /></RequirePermission> },
               { path: 'menu', element: <RequirePermission path="/menu"><MenuPage /></RequirePermission> },
+              { path: 'posts', element: <RequirePermission path="/posts"><PostsPage /></RequirePermission> },
+              { path: 'reviews', element: <RequirePermission path="/reviews"><ReviewsPage /></RequirePermission> },
               { path: 'events', element: <RequirePermission path="/events"><EventsPage /></RequirePermission> },
               { path: 'profile', element: <RequirePermission path="/profile"><ProfilePage /></RequirePermission> },
               { path: 'staff', element: <RequirePermission path="/staff"><StaffPage /></RequirePermission> },
               { path: 'staff/:id', element: <RequirePermission path="/staff"><StaffDetailPage /></RequirePermission> },
-              ...NAV.filter((n) => !['/', '/gifts', '/menu', '/staff', '/profile', '/events'].includes(n.to)).map((n) => ({
+              ...NAV.filter((n) => !['/', '/gifts', '/menu', '/staff', '/profile', '/events', '/reviews', '/posts'].includes(n.to)).map((n) => ({
                 path: n.to.slice(1),
                 element: (
                   <RequirePermission path={n.to}>

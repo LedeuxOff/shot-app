@@ -17,6 +17,8 @@ const schema = z.object({
   S3_SECRET_KEY: z.string().default('shot-secret'),
   /** Откуда клиенты читают файлы (в проде — CDN) */
   S3_PUBLIC_URL: z.string().url().default('http://localhost:9000/shot-media'),
+  /** HTTP Геокодер Яндекса — адрес ⇄ координаты. Ключ только на сервере, клиентам не отдаём */
+  YANDEX_GEOCODER_KEY: z.string().optional(),
 });
 
 export type Env = z.infer<typeof schema>;

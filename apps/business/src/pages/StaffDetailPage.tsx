@@ -9,6 +9,7 @@ import { ApiError } from '@/lib/api';
 import { fmtTime, fmtWhen } from '@/features/gifts/format';
 import { useStaffMember, useStaffMutations } from '@/features/staff/api';
 import { initials, PERMISSION_INFO, ROLE_INFO, seenText, StaffAvatar, StatusPill } from '@/features/staff/shared';
+import { PhoneField, toPhoneMask } from '@/components/PhoneField';
 
 const errorText = (e: unknown) => (e instanceof ApiError ? e.message : 'Что-то пошло не так');
 
@@ -52,14 +53,14 @@ function StaffForm({ member }: { member: OrgStaffDetail | null }) {
   const [first, ...rest] = (member?.name ?? '').split(/\s+/);
   const [firstName, setFirstName] = useState(first ?? '');
   const [lastName, setLastName] = useState(rest.join(' '));
-  const [phone, setPhone] = useState(member?.phone ?? '');
+  const [phone, setPhone] = useState(toPhoneMask(member?.phone));
   const [role, setRole] = useState<VenueRole>(member?.role ?? 'bartender');
   /** пароль, только что выданный сервером (после создания приходит через state навигации) */
   const [temp, setTemp] = useState<string | undefined>((location.state as { tempPassword?: string } | null)?.tempPassword);
 
   const name = [firstName.trim(), lastName.trim()].filter(Boolean).join(' ');
   const lockedOwner = Boolean(member?.isOwnerAccount && !member.isSelf);
-  const dirty = !member || name !== member.name || (phone || null) !== member.phone || role !== member.role;
+  const dirty = !member || name !== member.name || (phone || null) !== (toPhoneMask(member.phone) || null) || role !== member.role;
   const busy = create.isPending || update.isPending;
 
   const submit = (e: FormEvent) => {
@@ -191,7 +192,7 @@ function StaffForm({ member }: { member: OrgStaffDetail | null }) {
                   ? 'Пароль владельца восстанавливается только через поддержку Shot.'
                   : 'Пароль знает только сотрудник. Если забыл — сбросьте, и мы выдадим временный.'}
             </span>
-            <Field label="Телефон для восстановления" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7 ___ ___-__-__" />
+            <PhoneField label="Телефон для восстановления" value={phone} onChange={setPhone} />
             {member && (
               <span className="inline-flex items-center gap-2 text-xs font-semibold text-muted">
                 <span className={cn('size-2 rounded-full', member.lastSeenAt ? 'bg-ok' : 'bg-ghost')} />

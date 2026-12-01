@@ -10,6 +10,8 @@ import { coverStyle, STATE_BADGE } from './visual';
 const toRub = (k: number | null) => (k ? String(k / 100) : '');
 const parseRub = (s: string) => Math.round(Number(s.replace(/\s/g, '').replace(',', '.')) * 100);
 const today = () => new Date().toLocaleDateString('sv-SE'); // YYYY-MM-DD в поясе браузера
+/** Узкие поля времени: меньше отступы, чтобы время с иконкой часов помещалось */
+const timeFix = 'min-w-0 px-2 [&::-webkit-calendar-picker-indicator]:ml-0.5';
 const errorText = (e: unknown) => (e instanceof ApiError ? e.message : 'Что-то пошло не так');
 
 /** Редактор события; event = null — новое */
@@ -110,18 +112,18 @@ export function EventForm({ event, push, onDone }: { event: OrgEvent | null; pus
 
       <fieldset disabled={readOnly} className="m-0 flex min-w-0 flex-col gap-3.5 border-0 p-0">
         <Field label="Название" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={EVENT_LIMITS.title} placeholder="Ночной джаз-сет" />
-        <div className="grid grid-cols-[1.3fr_1fr_1fr] gap-2.5">
-          <label className="flex min-w-0 flex-col gap-1.5">
+        <div className="grid grid-cols-2 gap-2.5">
+          <label className="col-span-2 flex min-w-0 flex-col gap-1.5">
             <span className="text-[13px] font-bold">Дата</span>
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={control} />
           </label>
           <label className="flex min-w-0 flex-col gap-1.5">
             <span className="text-[13px] font-bold">Начало</span>
-            <input type="time" step={900} value={start} onChange={(e) => setStart(e.target.value)} className={control} />
+            <input type="time" step={900} value={start} onChange={(e) => setStart(e.target.value)} className={cn(control, timeFix)} />
           </label>
           <label className="flex min-w-0 flex-col gap-1.5">
             <span className="text-[13px] font-bold">Конец</span>
-            <input type="time" step={900} value={end} onChange={(e) => setEnd(e.target.value)} className={control} />
+            <input type="time" step={900} value={end} onChange={(e) => setEnd(e.target.value)} className={cn(control, timeFix)} />
           </label>
         </div>
         <div className="flex flex-col gap-1.5">

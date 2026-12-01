@@ -33,6 +33,12 @@ export function actionText(action: string, meta: unknown): string {
       return `Отмена события «${s('title')}»`;
     case 'event.delete':
       return `Удаление черновика «${s('title')}»`;
+    case 'review.reply':
+      return `Ответ на отзыв: ${s('author')}`;
+    case 'review.reply.edit':
+      return `Правка ответа на отзыв: ${s('author')}`;
+    case 'review.report':
+      return 'Жалоба на отзыв';
     case 'venue.update':
       return 'Правка профиля заведения';
     case 'venue.photo.add':

@@ -59,6 +59,8 @@ async function main() {
 
   await seedGifts();
   await seedEvents();
+  await seedReviews();
+  await seedPosts();
 
   console.log(`Seed готов. Логины: ${accounts.map((a) => a.login).join(', ')} · пароль: ${PASSWORD}`);
 }
@@ -179,6 +181,87 @@ async function seedEvents() {
         views: going * 37,
         going: { create: users.slice(0, going).map((u) => ({ userId: u.id })) },
       },
+    });
+  }
+}
+
+/** Отзывы «Полночь · Покровка»: у каждого — свой чек-ин, как в продукте */
+async function seedReviews() {
+  const venueId = 'seed_v1';
+  if (await prisma.review.count({ where: { venueId } })) return;
+  const owner = await prisma.venueMember.findFirstOrThrow({ where: { venueId, account: { login: 'nikita.polnoch' } } });
+  const now = Date.now();
+
+  type Row = [name: string, score: number, hoursAgo: number, text: string | null, reply?: [string, number]];
+  const rows: Row[] = [
+    ['Дмитрий Козлов', 7, 9, 'Атмосфера супер, музыка отличная. Но после полуночи заказ у бара ждали минут 20 — бармен был один на весь зал.'],
+    ['Лера Миронова', 10, 26, 'Лучший негрони на Покровке. Подружке подарила шот через приложение — бармен выдал по QR за секунду.', ['Лера, спасибо! Ждём вас обеих на джаз в понедельник 🖤', 4]],
+    ['Олег Смирнов', 3, 72, 'На караоке-баттле было не протолкнуться, микрофон заедал весь вечер.'],
+    ['Ника Романова', 9, 140, 'Уютно, вежливый персонал, удобно, что видно заполненность заранее — пришли, когда было не HOT, и сразу сели.', ['Спасибо, Ника! Рады, что заполненность пригодилась.', 6]],
+  ];
+  // ещё отзывы постарше, чтобы было из чего считать рейтинг и распределение
+  const scores = [10, 9, 9, 8, 10, 7, 9, 6, 10, 8, 9, 5, 10, 8, 2, 9, 7, 10, 9, 8, 4, 10, 9, 8, 7, 9, 10, 6, 9, 8];
+  scores.forEach((s, i) => rows.push([`Гость ${i + 1}`, s, 24 * (8 + i * 2), null, s >= 8 ? ['Спасибо, что заглянули!', 3 + (i % 10)] : undefined]));
+
+  for (const [i, [name, score, hoursAgo, text, reply]] of rows.entries()) {
+    const user = await prisma.user.upsert({
+      where: { phone: `+7999200${String(i).padStart(4, '0')}` },
+      update: {},
+      create: { phone: `+7999200${String(i).padStart(4, '0')}`, name, birthDate: new Date('1997-03-02') },
+    });
+    const visitAt = new Date(now - (hoursAgo + 6) * 3600_000);
+    const checkIn = await prisma.checkIn.create({
+      data: { userId: user.id, venueId, startedAt: visitAt, expiresAt: new Date(visitAt.getTime() + 3 * 3600_000), endedAt: new Date(visitAt.getTime() + 3 * 3600_000) },
+    });
+    const createdAt = new Date(now - hoursAgo * 3600_000);
+    await prisma.review.create({
+      data: {
+        venueId, userId: user.id, checkInId: checkIn.id, score, text, createdAt,
+        ...(reply && { replyText: reply[0], repliedAt: new Date(createdAt.getTime() + reply[1] * 3600_000), repliedById: owner.id }),
+      },
+    });
+  }
+}
+
+/** Посты и сторис без файлов: в кабинете вместо картинок будут градиенты */
+async function seedPosts() {
+  const venueId = 'seed_v1';
+  if (await prisma.post.count({ where: { venueId } })) return;
+  const lena = await prisma.venueMember.findFirstOrThrow({ where: { venueId, account: { login: 'lena.polnoch' } } });
+  const olga = await prisma.venueMember.findFirstOrThrow({ where: { venueId, account: { login: 'olga.polnoch' } } });
+  const users = await prisma.user.findMany({ select: { id: true }, take: 40 });
+  const now = Date.now();
+
+  type Row = [caption: string, video: boolean, dur: number | null, views: number, likes: number, hoursAgo: number, author: string];
+  const rows: Row[] = [
+    ['Пятница, 01:30. Танцпол не остывает 🔥', true, 24, 4200, 31, 12, lena.id],
+    ['Новый сезонный коктейль — «Покровская груша»', false, null, 2900, 25, 30, olga.id],
+    ['Трио на саундчеке', true, 41, 2100, 19, 60, lena.id],
+    ['Караоке-баттл: финал', true, 62, 3600, 28, 90, lena.id],
+    ['Бар готов к вечеру', false, null, 1400, 10, 120, olga.id],
+    ['Фирменный шот «Полночь»', false, null, 5300, 38, 170, olga.id],
+    ['Ночь хауса — как это было', true, 35, 3000, 22, 220, lena.id],
+    ['Новые столы у окна', false, null, 980, 6, 260, olga.id],
+    ['Хэллоуин в подвале', false, null, 6800, 40, 720, lena.id],
+  ];
+  const comments = ['это лучший бар на Покровке', 'в пятницу снова ждём такой сет!', 'где взять такой коктейль?', '🔥🔥🔥'];
+
+  for (const [i, [caption, video, dur, views, likes, hoursAgo, authorId]] of rows.entries()) {
+    const createdAt = new Date(now - hoursAgo * 3600_000);
+    await prisma.post.create({
+      data: {
+        venueId, authorId, caption, mediaType: video ? 'video' : 'photo', mediaKey: `venues/${venueId}/post/seed-${i}.jpg`,
+        durationSec: dur, views, createdAt,
+        likes: { create: users.slice(0, Math.min(likes, users.length)).map((u) => ({ userId: u.id, createdAt })) },
+        viewers: { create: users.slice(0, 12).map((u) => ({ userId: u.id, viewedAt: createdAt })) },
+        comments: { create: comments.slice(0, (i % 4) + 1).map((text, j) => ({ userId: users[j]!.id, text, createdAt: new Date(createdAt.getTime() + (j + 1) * 600_000) })) },
+      },
+    });
+  }
+  for (const [i, [views, hoursAgo]] of [[1100, 20], [860, 17], [540, 9], [210, 2]].entries()) {
+    const createdAt = new Date(now - hoursAgo! * 3600_000);
+    await prisma.post.create({
+      data: { venueId, authorId: lena.id, kind: 'story', mediaKey: `venues/${venueId}/story/seed-${i}.jpg`, views: views!, createdAt, expiresAt: new Date(createdAt.getTime() + 24 * 3600_000) },
     });
   }
 }

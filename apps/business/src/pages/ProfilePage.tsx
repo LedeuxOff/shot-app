@@ -1,22 +1,22 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useBlocker } from 'react-router';
-import { Button, Field, Toggle, cn, useToast } from '@shot/ui';
+import { Button, Field, cn, useToast } from '@shot/ui';
 import {
   AGE_LIMITS,
   DEFAULT_PLATFORM_SETTINGS,
   VENUE_FEATURES,
   VENUE_LIMITS,
-  WEEKDAYS,
-  type DayHours,
   type OrgVenuePatch,
   type OrgVenueProfile,
 } from '@shot/shared';
 import { Icon } from '@/components/Icon';
+import { HoursEditor } from '@/components/HoursEditor';
 import { PageHeader } from '@/layout/PageHeader';
 import { ApiError } from '@/lib/api';
 import { pickFile, uploadImage } from '@/lib/upload';
 import { useIsDesktop } from '@/lib/useMediaQuery';
 import { useVenueMutations, useVenueProfile } from '@/features/venue/api';
+import { PhoneField, toPhoneMask } from '@/components/PhoneField';
 
 /** Поля, которые сохраняются кнопкой «Сохранить». Фото, обложка и логотип сохраняются сразу после загрузки. */
 type Draft = Required<Pick<OrgVenuePatch, 'name' | 'capacity' | 'description' | 'avgCheck' | 'ageLimit' | 'features' | 'hours' | 'entranceHint' | 'phone' | 'link'>>;
@@ -30,7 +30,7 @@ const toDraft = (p: OrgVenueProfile): Draft => ({
   features: p.features,
   hours: p.hours,
   entranceHint: p.entranceHint ?? '',
-  phone: p.phone ?? '',
+  phone: toPhoneMask(p.phone),
   link: p.link ?? '',
 });
 
@@ -154,7 +154,7 @@ function ProfileForm({ profile }: { profile: OrgVenueProfile }) {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-4 md:gap-6">
-            <HeroStat v={profile.rating ? String(profile.rating).replace('.', ',') : '—'} l="рейтинг" />
+            <HeroStat v={profile.rating ? profile.rating.toFixed(1).replace('.', ',') : '—'} l="рейтинг" />
             <HeroStat v={String(profile.reviews)} l="отзывов" />
             {profile.onMap && (
               <span className="inline-flex items-center gap-1.5 rounded-[10px] bg-ok-bg px-2.5 py-1.5 text-xs font-extrabold text-ok">
@@ -247,11 +247,7 @@ function ProfileForm({ profile }: { profile: OrgVenueProfile }) {
 
           <section className={card}>
             <h2 className={h2}>Часы работы</h2>
-            <div className="flex flex-col overflow-hidden rounded-[14px] border border-line bg-input">
-              {draft.hours.map((h, i) => (
-                <HoursRow key={i} day={WEEKDAYS[i]!} value={h} onChange={(v) => set('hours', draft.hours.map((x, j) => (j === i ? v : x)))} />
-              ))}
-            </div>
+            <HoursEditor value={draft.hours} onChange={(v) => set('hours', v)} />
             <span className="text-xs text-muted">Если время закрытия меньше открытия — заведение работает после полуночи.</span>
           </section>
 
@@ -260,7 +256,7 @@ function ProfileForm({ profile }: { profile: OrgVenueProfile }) {
             <Field label="Адрес" value={profile.address} readOnly hint="Адрес меняется через поддержку Shot — от него зависит геолокация чек-инов" />
             <Field label="Как найти вход" value={draft.entranceHint ?? ''} onChange={(e) => set('entranceHint', e.target.value)} maxLength={VENUE_LIMITS.entrance} placeholder="Арка справа, дверь в подвал" />
             <div className="grid gap-4 md:grid-cols-2">
-              <Field label="Телефон" type="tel" inputMode="tel" value={draft.phone ?? ''} onChange={(e) => set('phone', e.target.value)} placeholder="+7 495 000-00-00" />
+              <PhoneField label="Телефон" value={draft.phone ?? ''} onChange={(v) => set('phone', v)} />
               <Field label="Telegram или сайт" value={draft.link ?? ''} onChange={(e) => set('link', e.target.value)} maxLength={VENUE_LIMITS.link} placeholder="t.me/your_bar" />
             </div>
           </section>
@@ -323,30 +319,6 @@ function HeroStat({ v, l }: { v: string; l: string }) {
   );
 }
 
-function HoursRow({ day, value, onChange }: { day: string; value: DayHours; onChange: (v: DayHours) => void }) {
-  const time = 'h-9 w-[86px] rounded-lg border border-line bg-panel px-2 text-center text-sm font-semibold tabular-nums text-text outline-none focus:border-acc-ink';
-  return (
-    <div className="flex items-center gap-3 border-b border-line px-3.5 py-[11px] last:border-b-0">
-      <Toggle checked={value.open} onChange={(open) => onChange({ ...value, open })} label={day} />
-      <span className="w-[30px] shrink-0 text-sm font-bold md:w-[130px]">
-        <span className="md:hidden">{day.slice(0, 2)}</span>
-        <span className="hidden md:inline">{day}</span>
-      </span>
-      <span className="flex flex-1 items-center justify-end gap-1.5">
-        {value.open ? (
-          <>
-            <input type="time" step={900} aria-label={`${day}: открытие`} value={value.from} onChange={(e) => onChange({ ...value, from: e.target.value })} className={time} />
-            <span className="text-muted">–</span>
-            <input type="time" step={900} aria-label={`${day}: закрытие`} value={value.to} onChange={(e) => onChange({ ...value, to: e.target.value })} className={time} />
-          </>
-        ) : (
-          <span className="text-sm font-semibold text-muted">Выходной</span>
-        )}
-      </span>
-    </div>
-  );
-}
-
 function Preview({ profile, draft }: { profile: OrgVenueProfile; draft: Draft }) {
   const featLine = draft.features.slice(0, 3).join(' · ') || 'Добавьте особенности';
   return (
@@ -359,7 +331,7 @@ function Preview({ profile, draft }: { profile: OrgVenueProfile; draft: Draft })
         <div className="flex flex-col gap-1.5 px-3.5 py-3">
           <span className="flex items-center justify-between gap-2">
             <span className="truncate font-display text-[17px] font-bold">{draft.name || 'Название'}</span>
-            {profile.rating && <span className="rounded-lg bg-acc px-2 py-[3px] text-[13px] font-extrabold text-on-acc">{String(profile.rating).replace('.', ',')}</span>}
+            {profile.rating && <span className="rounded-lg bg-acc px-2 py-[3px] text-[13px] font-extrabold text-on-acc">{profile.rating.toFixed(1).replace('.', ',')}</span>}
           </span>
           <span className="text-xs text-muted">{featLine}</span>
           <span className="mt-0.5 block h-1.5 rounded-[3px] bg-panel-2">
