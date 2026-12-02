@@ -10,6 +10,7 @@ interface Ctx {
   me: AdminMe | null;
   signIn: (accessToken: string) => Promise<void>;
   signOut: () => Promise<void>;
+  reload: () => Promise<void>;
 }
 
 const SessionCtx = createContext<Ctx | null>(null);
@@ -41,6 +42,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     () => ({
       status,
       me,
+      reload: load,
       signIn: async (token) => {
         setAccessToken(token);
         await load();

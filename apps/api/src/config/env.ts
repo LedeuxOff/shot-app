@@ -19,6 +19,8 @@ const schema = z.object({
   S3_PUBLIC_URL: z.string().url().default('http://localhost:9000/shot-media'),
   /** HTTP Геокодер Яндекса — адрес ⇄ координаты. Ключ только на сервере, клиентам не отдаём */
   YANDEX_GEOCODER_KEY: z.string().optional(),
+  /** Платёжный провайдер. stub — заглушка: платежи, возвраты и выплаты проходят без реальных денег */
+  PAYMENTS_PROVIDER: z.enum(['stub']).default('stub'),
 });
 
 export type Env = z.infer<typeof schema>;

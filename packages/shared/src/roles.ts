@@ -30,3 +30,5 @@ export const StaffRole = {
   Finance: 'finance',
 } as const;
 export type StaffRole = (typeof StaffRole)[keyof typeof StaffRole];
+
+export const VENUE_ROLE_LABEL: Record<VenueRole, string> = { owner: 'Владелец', admin: 'Администратор', bartender: 'Бармен' };

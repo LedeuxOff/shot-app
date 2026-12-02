@@ -7,6 +7,7 @@ import {
   type OrgTokenResponse,
   type VenuePermission,
   type VenuePlan,
+  type VenueRestriction,
   type VenueRole,
 } from '@shot/shared';
 import { api, post, refreshAccess, setAccessToken } from '@/lib/api';
@@ -25,7 +26,11 @@ export interface SessionVenue {
   color: string;
   logoUrl: string | null;
   loginSuffix: string | null;
+  restriction: VenueRestriction | null;
 }
+
+/** API ответило «заведение заблокировано» — перечитать профиль, чтобы показать экран блокировки */
+export const VENUE_BANNED_EVENT = 'shot:venue-banned';
 
 export interface Session {
   member: { id: string; name: string; login: string; mustChangePassword: boolean };
@@ -83,6 +88,7 @@ const toVenue = (v: OrgMeVenue): SessionVenue => ({
   color: colorFor(v.id),
   logoUrl: v.logoUrl,
   loginSuffix: v.loginSuffix,
+  restriction: v.restriction,
 });
 
 const toSession = (me: OrgMe): Session => ({ member: { ...me.account }, venues: me.venues.map(toVenue) });
@@ -118,6 +124,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
       setStatus('guest');
     })();
+  }, [reload]);
+
+  useEffect(() => {
+    const onBanned = () => void reload().catch(() => undefined);
+    window.addEventListener(VENUE_BANNED_EVENT, onBanned);
+    return () => window.removeEventListener(VENUE_BANNED_EVENT, onBanned);
   }, [reload]);
 
   const value = useMemo<SessionCtx>(() => {

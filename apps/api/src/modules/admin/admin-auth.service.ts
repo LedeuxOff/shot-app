@@ -93,7 +93,16 @@ export class AdminAuthService {
 
   async me(id: string): Promise<AdminMe> {
     const s = await this.prisma.staffAccount.findUniqueOrThrow({ where: { id } });
-    return { id: s.id, name: s.name, email: s.email, role: s.role };
+    return { id: s.id, name: s.name, email: s.email, role: s.role, mustChangePassword: s.mustChangePassword };
+  }
+
+  /** Новый пароль: обязателен после временного, минимум 12 символов */
+  async changePassword(staffId: string, ip: string, current: string, next: string) {
+    const s = await this.prisma.staffAccount.findUniqueOrThrow({ where: { id: staffId } });
+    if (!(await verify(s.passwordHash, current))) throw new UnauthorizedException('Текущий пароль неверный');
+    if (current === next) throw new UnauthorizedException('Новый пароль должен отличаться от текущего');
+    await this.prisma.staffAccount.update({ where: { id: staffId }, data: { passwordHash: await hash(next), mustChangePassword: false } });
+    await this.audit.log({ id: staffId, ip }, 'auth.password');
   }
 
   private async access(staffId: string): Promise<string> {

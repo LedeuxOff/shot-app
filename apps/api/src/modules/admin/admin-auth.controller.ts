@@ -60,6 +60,17 @@ export class AdminAuthController {
     res.clearCookie(COOKIE, { path: PATH });
   }
 
+  @Post('password')
+  @HttpCode(204)
+  @UseGuards(StaffGuard)
+  password(
+    @CurrentStaff() staff: StaffPrincipal,
+    @Body(new ZodPipe(z.object({ currentPassword: z.string().min(1).max(200), newPassword: z.string().min(12, 'Пароль — минимум 12 символов').max(200) })))
+    body: { currentPassword: string; newPassword: string },
+  ): Promise<void> {
+    return this.auth.changePassword(staff.id, staff.ip, body.currentPassword, body.newPassword);
+  }
+
   @Get('me')
   @UseGuards(StaffGuard)
   me(@CurrentStaff() staff: StaffPrincipal): Promise<AdminMe> {

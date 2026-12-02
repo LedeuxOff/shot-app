@@ -275,7 +275,7 @@ function Wizard({ onLogout }: { onLogout: () => void }) {
           </div>
         </section>
 
-        <aside className="hidden min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-4 md:grid lg:flex lg:flex-col">
+        <aside className="hidden min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-4 md:grid lg:flex lg:flex-col lg:items-stretch">
           <section className="flex min-w-0 flex-col gap-2.5 rounded-[18px] border border-line bg-panel p-[18px]">
             <span className="text-[11px] font-bold tracking-[0.06em] text-acc-ink uppercase">Так увидят гости</span>
             <div className="overflow-hidden rounded-2xl border border-line bg-input">

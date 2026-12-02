@@ -7,6 +7,7 @@ import { Logo } from './Logo';
 import { ShellContext } from './shell';
 import { SideNav } from './SideNav';
 import { VenueSwitcher } from './VenueSwitcher';
+import { BannedScreen, BlockedBanner } from './Restriction';
 
 /**
  * Каркас кабинета (макет Dashboard).
@@ -38,8 +39,9 @@ export function AppShell() {
         </aside>
 
         <main className="flex min-w-0 flex-1 flex-col gap-3.5 p-4 md:gap-5 md:p-6 lg:p-8">
+          {venue?.restriction?.kind === 'blocked' && <BlockedBanner r={venue.restriction} />}
           {/* при смене заведения страница монтируется заново: сбрасываются формы и локальное состояние */}
-          <Outlet key={venue?.id} />
+          {venue?.restriction?.kind === 'banned' ? null : <Outlet key={venue?.id} />}
         </main>
 
         {drawer && (
@@ -69,6 +71,7 @@ export function AppShell() {
           </div>
         )}
       </div>
+      {venue?.restriction?.kind === 'banned' && <BannedScreen />}
     </ShellContext.Provider>
   );
 }

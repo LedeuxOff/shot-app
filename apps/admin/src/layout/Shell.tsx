@@ -11,7 +11,7 @@ import { Logo } from './Logo';
 export const NAV: { to: string; label: string; icon: IconName; ready?: boolean }[] = [
   { to: '/', label: 'Обзор', icon: 'overview' },
   { to: '/applications', label: 'Заявки заведений', icon: 'requests', ready: true },
-  { to: '/venues', label: 'Заведения', icon: 'venues' },
+  { to: '/venues', label: 'Заведения', icon: 'venues', ready: true },
   { to: '/users', label: 'Пользователи', icon: 'users' },
   { to: '/moderation', label: 'Модерация', icon: 'moderation' },
   { to: '/money', label: 'Деньги', icon: 'money' },
@@ -19,8 +19,8 @@ export const NAV: { to: string; label: string; icon: IconName; ready?: boolean }
   { to: '/push', label: 'Рассылки', icon: 'push' },
   { to: '/rating', label: 'Рейтинг и задания', icon: 'rating' },
   { to: '/codes', label: 'Промокоды', icon: 'codes' },
-  { to: '/team', label: 'Команда Shot', icon: 'team' },
-  { to: '/settings', label: 'Настройки', icon: 'settings' },
+  { to: '/team', label: 'Команда Shot', icon: 'team', ready: true },
+  { to: '/settings', label: 'Настройки', icon: 'settings', ready: true },
 ];
 
 const ENV = (import.meta.env.MODE === 'production' ? 'prod' : 'dev') as 'prod' | 'dev';

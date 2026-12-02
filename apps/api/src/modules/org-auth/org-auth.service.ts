@@ -15,6 +15,9 @@ export type LoginResult =
   | { status: 'ok'; accountId: string }
   | { status: 'code_required'; challengeId: string; phoneMask: string };
 
+/** Заведения, в кабинет которых можно войти: приостановленные — работают, забаненные — только экран блокировки */
+const VISIBLE_STATUSES: ('active' | 'blocked' | 'banned')[] = ['active', 'blocked', 'banned'];
+
 @Injectable()
 export class OrgAuthService {
   /** Сверяем пароль даже для несуществующего логина — чтобы по времени ответа нельзя было подбирать логины */
@@ -35,7 +38,7 @@ export class OrgAuthService {
 
     const account = await this.prisma.orgAccount.findUnique({
       where: { login: dto.login },
-      include: { memberships: { where: { disabledAt: null, venue: { status: 'active' } } } },
+      include: { memberships: { where: { disabledAt: null, venue: { status: { in: VISIBLE_STATUSES } } } } },
     });
     const passwordOk = await verify(account?.passwordHash ?? (await this.dummyHash), dto.password);
     if (!account || !passwordOk || account.disabledAt || account.memberships.length === 0) {
@@ -74,10 +77,13 @@ export class OrgAuthService {
 
   async accessFor(accountId: string, venueId?: string | null): Promise<string> {
     const memberships = await this.prisma.venueMember.findMany({
-      where: { accountId, disabledAt: null, venue: { status: 'active' }, account: { disabledAt: null } },
+      where: { accountId, disabledAt: null, venue: { status: { in: VISIBLE_STATUSES } }, account: { disabledAt: null } },
       orderBy: { createdAt: 'asc' },
+      include: { venue: { select: { status: true } } },
     });
-    const member = memberships.find((m) => m.venueId === venueId) ?? memberships[0];
+    const banned = new Set(memberships.filter((m) => m.venue.status === 'banned').map((m) => m.venueId));
+    // Без явного выбора — первое заведение без бана, чтобы владелец сети не упирался в заблокированное
+    const member = memberships.find((m) => m.venueId === venueId) ?? memberships.find((m) => !banned.has(m.venueId)) ?? memberships[0];
     if (!member) throw new UnauthorizedException('Нет доступа ни к одному заведению');
     const payload: OrgJwtPayload = { typ: 'org', sub: accountId, vid: member.venueId, mid: member.id, role: member.role };
     return this.jwt.signAsync(payload);
@@ -107,7 +113,7 @@ export class OrgAuthService {
       where: { id: principal.accountId },
       include: {
         memberships: {
-          where: { disabledAt: null, venue: { status: 'active' } },
+          where: { disabledAt: null, venue: { status: { in: VISIBLE_STATUSES } } },
           include: { venue: true },
           orderBy: { createdAt: 'asc' },
         },
@@ -134,6 +140,12 @@ export class OrgAuthService {
         memberId: m.id,
         guestsNow: guestsBy.get(m.venueId) ?? 0,
         loginSuffix: m.venue.slug,
+        restriction:
+          m.venue.status === 'banned'
+            ? { kind: 'banned' as const, reason: m.venue.banReason ?? '', until: m.venue.bannedUntil?.toISOString() ?? null }
+            : m.venue.status === 'blocked'
+              ? { kind: 'blocked' as const, reason: m.venue.blockReason ?? '', until: m.venue.blockedUntil?.toISOString() ?? null }
+              : null,
       })),
     };
   }

@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Field, Toggle, cn, useToast } from '@shot/ui';
 import {
-  DEFAULT_PLATFORM_SETTINGS,
   JOIN_MENU_MIN,
   MENU_CATEGORIES,
   MENU_CATEGORY_LABEL,
@@ -20,6 +19,7 @@ import { ApiError } from '@/lib/api';
 import { pickFile } from '@/lib/upload';
 import { joinApi } from './api';
 import { PhoneField } from '@/components/PhoneField';
+import { usePlatformSettings } from '@/lib/settings';
 
 type Set = (fn: (d: ApplicationData) => ApplicationData) => void;
 const onlyDigits = (s: string, max: number) => s.replace(/\D/g, '').slice(0, max);
@@ -60,7 +60,8 @@ export function VenueStep({ d, set, app, onUploaded }: { d: ApplicationData; set
   const [uploading, setUploading] = useState<'cover' | 'logo' | null>(null);
   const v = d.venue;
   const up = <K extends keyof ApplicationData['venue']>(k: K, val: ApplicationData['venue'][K]) => set((x) => ({ ...x, venue: { ...x.venue, [k]: val } }));
-  const hotFrom = v.capacity ? Math.ceil(v.capacity * DEFAULT_PLATFORM_SETTINGS.hotThreshold) : null;
+  const settings = usePlatformSettings();
+  const hotFrom = v.capacity ? Math.ceil(v.capacity * settings.hotThreshold) : null;
 
   const upload = async (kind: 'cover' | 'logo') => {
     const file = await pickFile();
@@ -87,7 +88,7 @@ export function VenueStep({ d, set, app, onUploaded }: { d: ApplicationData; set
           inputMode="numeric"
           value={v.capacity ? String(v.capacity) : ''}
           onChange={(e) => up('capacity', Number(onlyDigits(e.target.value, 4)) || null)}
-          hint={hotFrom ? `От неё считаем заполненность. Метка HOT — от 80% (${hotFrom} гостей).` : 'От неё считаем заполненность и метку HOT.'}
+          hint={hotFrom ? `От неё считаем заполненность. Метка HOT — от ${Math.round(settings.hotThreshold * 100)}% (${hotFrom} гостей).` : 'От неё считаем заполненность и метку HOT.'}
         />
       </Grid2>
       <div className="flex flex-col gap-1.5">
@@ -253,6 +254,7 @@ function UploadHint({ busy, sub }: { busy: boolean; sub: string }) {
 
 export function PayoutStep({ d, set }: { d: ApplicationData; set: Set }) {
   const p = d.payout;
+  const settings = usePlatformSettings();
   const up = <K extends keyof ApplicationData['payout']>(k: K, v: ApplicationData['payout'][K]) => set((x) => ({ ...x, payout: { ...x.payout, [k]: v } }));
   return (
     <>
@@ -265,7 +267,7 @@ export function PayoutStep({ d, set }: { d: ApplicationData; set: Set }) {
       <div className="flex flex-col gap-1 rounded-xl border border-line bg-input px-3.5 py-3 text-[13px] leading-[1.45]">
         <b>Комиссия Shot</b>
         <span className="text-muted">
-          {DEFAULT_PLATFORM_SETTINGS.commissionBasePercent}% с каждого угощения, {DEFAULT_PLATFORM_SETTINGS.commissionProPercent}% — с подпиской Shot Pro. Остальные заказы гости оплачивают у бара как обычно — с них комиссии нет.
+          {settings.commissionBasePercent}% с каждого угощения, {settings.commissionProPercent}% — с подпиской Shot Pro. Остальные заказы гости оплачивают у бара как обычно — с них комиссии нет.
         </span>
       </div>
       <label className="flex cursor-pointer items-start gap-2.5 text-sm leading-[1.45]">

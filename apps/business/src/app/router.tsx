@@ -10,6 +10,7 @@ import { ProfilePage } from '@/pages/ProfilePage';
 import { EventsPage } from '@/pages/EventsPage';
 import { ReviewsPage } from '@/pages/ReviewsPage';
 import { PostsPage } from '@/pages/PostsPage';
+import { FinancePage } from '@/pages/FinancePage';
 import { JoinPage } from '@/pages/JoinPage';
 import { StaffDetailPage } from '@/pages/StaffDetailPage';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
@@ -56,11 +57,12 @@ export const router = createBrowserRouter([
               { path: 'menu', element: <RequirePermission path="/menu"><MenuPage /></RequirePermission> },
               { path: 'posts', element: <RequirePermission path="/posts"><PostsPage /></RequirePermission> },
               { path: 'reviews', element: <RequirePermission path="/reviews"><ReviewsPage /></RequirePermission> },
+              { path: 'finance', element: <RequirePermission path="/finance"><FinancePage /></RequirePermission> },
               { path: 'events', element: <RequirePermission path="/events"><EventsPage /></RequirePermission> },
               { path: 'profile', element: <RequirePermission path="/profile"><ProfilePage /></RequirePermission> },
               { path: 'staff', element: <RequirePermission path="/staff"><StaffPage /></RequirePermission> },
               { path: 'staff/:id', element: <RequirePermission path="/staff"><StaffDetailPage /></RequirePermission> },
-              ...NAV.filter((n) => !['/', '/gifts', '/menu', '/staff', '/profile', '/events', '/reviews', '/posts'].includes(n.to)).map((n) => ({
+              ...NAV.filter((n) => !['/', '/gifts', '/menu', '/staff', '/profile', '/events', '/reviews', '/posts', '/finance'].includes(n.to)).map((n) => ({
                 path: n.to.slice(1),
                 element: (
                   <RequirePermission path={n.to}>

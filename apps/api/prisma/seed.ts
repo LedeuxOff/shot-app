@@ -58,7 +58,11 @@ async function main() {
   }
 
   await seedStaff();
+  await seedRequisites();
   await seedGifts();
+  await seedHistory('seed_v1');
+  await seedHistory('seed_v2');
+  await seedCheckIns('seed_v1');
   await seedEvents();
   await seedReviews();
   await seedPosts();
@@ -145,12 +149,113 @@ async function seedGifts() {
         redeemedAt: redeemedAfter ? new Date(paidAt.getTime() + redeemedAfter) : null,
         redeemedById: by ?? null,
         refundReason: reason ?? null,
+        refundedAt: status === 'refunded' ? new Date(paidAt.getTime() + 3 * HOUR) : null,
       },
     });
   }
 
   const waiting = await prisma.gift.findMany({ where: { venueId, status: 'paid' }, select: { code: true }, orderBy: { createdAt: 'desc' } });
   console.log(`Коды ждущих угощений для проверки: ${waiting.map((g) => g.code).join(', ')}`);
+}
+
+/** Реквизиты для выплат (тестовые, сходятся по контрольным суммам) */
+async function seedRequisites() {
+  const base = { inn: '7707083893', ogrn: '1027700132195', bik: '044525225', account: '40702810038000017240', verifiedAt: new Date(), offerAcceptedAt: new Date('2026-09-12T12:00:00Z') };
+  for (const [venueId, legalName] of [['seed_v1', 'ООО «Полночь»'], ['seed_v2', 'ООО «Полночь»'], ['seed_v3', 'ООО «Тёплая»']] as const) {
+    await prisma.venueRequisites.upsert({ where: { venueId }, update: {}, create: { venueId, legalName, ...base } });
+  }
+}
+
+/**
+ * Продажи за последние 90 дней — чтобы «Финансы» были живыми. Пятница и суббота — пики.
+ * Выплаты по ним создаст фоновая задача API в первые секунды после запуска.
+ */
+async function seedHistory(venueId: string) {
+  const tz = 'Europe/Moscow';
+  const v = await prisma.venue.findUniqueOrThrow({ where: { id: venueId } });
+  if (await prisma.gift.count({ where: { venueId, paidAt: { lt: new Date(Date.now() - 4 * 24 * HOUR) } } })) return;
+  let items = await prisma.menuItem.findMany({ where: { venueId }, select: { id: true, price: true } });
+  if (!items.length) {
+    for (const [i, [title, price, category]] of ([['Негрони', 60_000, 'cocktail'], ['Шот «Полночь»', 30_000, 'shot'], ['Просекко', 55_000, 'wine'], ['Лимонад', 35_000, 'soft']] as const).entries()) {
+      await prisma.menuItem.create({ data: { venueId, title, price, category, sort: i } });
+    }
+    items = await prisma.menuItem.findMany({ where: { venueId }, select: { id: true, price: true } });
+  }
+  const users = await prisma.user.findMany({ select: { id: true }, take: 16 });
+  if (users.length < 2) return;
+  const rate = v.plan === 'pro' ? 0.08 : 0.12;
+
+  let seed = venueId === 'seed_v1' ? 7 : 13;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)]!;
+  const today = utcToLocal(new Date(Date.now() - 6 * HOUR), tz).date;
+  const rows = [];
+  for (let back = 90; back >= 3; back--) {
+    const date = new Date(Date.parse(`${today}T00:00:00Z`) - back * 24 * HOUR).toISOString().slice(0, 10);
+    const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
+    const n = Math.round((6 + rnd() * 8) * (dow === 5 || dow === 6 ? 2.6 : dow === 4 ? 1.4 : 1) * (venueId === 'seed_v1' ? 1 : 0.5));
+    const start = localToUtc(date, '06:00', tz).getTime();
+    for (let i = 0; i < n; i++) {
+      const item = pick(items);
+      const qty = rnd() < 0.2 ? 2 : 1;
+      const amount = item.price * qty;
+      const paidAt = new Date(start + (12 + rnd() * 8) * HOUR);
+      const [from, to] = [pick(users).id, pick(users).id];
+      const r = rnd();
+      const refund = r < 0.015 ? 'Не забрали вовремя' : r < 0.025 ? 'Позиция закончилась' : null;
+      rows.push({
+        venueId,
+        menuItemId: item.id,
+        senderId: from,
+        recipientId: to,
+        quantity: qty,
+        amount,
+        commission: Math.round(amount * rate),
+        status: refund ? ('refunded' as const) : ('redeemed' as const),
+        qrToken: newQrToken(),
+        code: String(100000 + Math.floor(rnd() * 900000)),
+        createdAt: paidAt,
+        paidAt,
+        expiresAt: new Date(paidAt.getTime() + 24 * HOUR),
+        redeemedAt: refund ? null : new Date(paidAt.getTime() + (5 + rnd() * 60) * MIN),
+        refundReason: refund,
+        refundedAt: refund ? new Date(paidAt.getTime() + (refund === 'Не забрали вовремя' ? 24 * HOUR : 40 * MIN)) : null,
+      });
+    }
+  }
+  await prisma.gift.createMany({ data: rows });
+  console.log(`История продаж ${v.name}: ${rows.length} угощений за 90 дней`);
+}
+
+/** Чек-ины для «Обзора»: вечер неделю назад целиком, сегодня — до текущего момента, плюс гости «сейчас» */
+async function seedCheckIns(venueId: string) {
+  if (await prisma.checkIn.count({ where: { venueId, endedAt: null } })) return;
+  const tz = 'Europe/Moscow';
+  const users = await prisma.user.findMany({ select: { id: true }, take: 16 });
+  const now = Date.now();
+  const today = utcToLocal(new Date(now - 6 * HOUR), tz).date;
+  const week = new Date(Date.parse(`${today}T00:00:00Z`) - 7 * 24 * HOUR).toISOString().slice(0, 10);
+  let seed = 3;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const rows: { userId: string; venueId: string; startedAt: Date; expiresAt: Date; endedAt: Date | null }[] = [];
+  for (const date of [week, today]) {
+    const start = localToUtc(date, '18:00', tz).getTime();
+    for (let h = 0; h < 10; h++) {
+      const n = Math.round(3 + 5 * Math.sin((Math.PI * (h + 0.5)) / 10) * (1 + rnd() * 0.3));
+      for (let i = 0; i < n; i++) {
+        const startedAt = start + (h + rnd()) * HOUR;
+        if (startedAt > now - 5 * MIN) continue;
+        const end = startedAt + (1.5 + rnd() * 1.5) * HOUR;
+        rows.push({ userId: users[rows.length % users.length]!.id, venueId, startedAt: new Date(startedAt), expiresAt: new Date(startedAt + 3 * HOUR), endedAt: end < now ? new Date(end) : null });
+      }
+    }
+  }
+  // Кто сейчас внутри — чтобы карточка «Сейчас в заведении» не была пустой днём
+  for (let i = 0; i < 24; i++) {
+    const startedAt = now - (10 + rnd() * 80) * MIN;
+    rows.push({ userId: users[i % users.length]!.id, venueId, startedAt: new Date(startedAt), expiresAt: new Date(startedAt + 3 * HOUR), endedAt: null });
+  }
+  await prisma.checkIn.createMany({ data: rows });
 }
 
 /** Афиша «Полночь · Покровка»: даты считаются от сегодняшнего дня */

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router';
-import { Button, CodeInput, Field, useToast } from '@shot/ui';
+import { Button, CodeInput, Field, useToast, QrCode } from '@shot/ui';
 import type { AdminLoginResponse } from '@shot/shared';
 import { useSession } from '@/app/session';
 import { Icon } from '@/components/Icon';
@@ -63,9 +63,11 @@ export function LoginPage() {
             {challenge.status === 'enroll' ? (
               <div className="flex flex-col gap-3">
                 <h1 className="m-0 font-display text-[26px] font-bold">Подключите 2FA</h1>
-                <span className="text-sm leading-[1.5] text-muted">
-                  Первый вход: добавьте Shot Admin в приложение-аутентификатор (Яндекс Ключ, Google Authenticator) — «Ввести ключ вручную» — и вставьте ключ:
-                </span>
+                <span className="text-sm leading-[1.5] text-muted">Первый вход: отсканируйте код в приложении-аутентификаторе (Яндекс Ключ, Google Authenticator).</span>
+                <div className="flex justify-center rounded-2xl border border-line bg-panel-2 p-4">
+                  <QrCode value={challenge.otpauthUrl} label="QR-код для подключения аутентификатора" />
+                </div>
+                <span className="text-[13px] text-muted">Не сканируется? Выберите «Ввести ключ вручную» и вставьте:</span>
                 <span className="rounded-xl border border-dashed border-acc-ink bg-acc-soft px-3.5 py-3 text-center font-mono text-[15px] tracking-[0.12em] break-all select-all">
                   {challenge.secret.match(/.{1,4}/g)?.join(' ')}
                 </span>

@@ -15,7 +15,10 @@ datasource db {
 enum VenueStatus {
   pending
   active
+  /// Приостановлено на проверку: скрыто с карты, кабинет работает
   blocked
+  /// Бан: кабинет только для чтения сообщения, непогашенные угощения возвращены, выплаты заморожены
+  banned
 }
 
 enum VenuePlan {
@@ -90,6 +93,13 @@ model Venue {
   /// Часовой пояс заведения: «сегодня» в кабинете считается от 06:00 местного времени
   timezone  String      @default("Europe/Moscow")
   status    VenueStatus @default(pending)
+  /// Приостановка командой Shot (status = blocked): причина и до какого дня проверка
+  blockReason  String?
+  blockedUntil DateTime?
+  /// Бан: причина, до какого момента (null — навсегда), когда выдан
+  banReason    String?
+  bannedUntil  DateTime?
+  bannedAt     DateTime?
   plan      VenuePlan   @default(basic)
   planUntil DateTime?
   createdAt DateTime    @default(now())
@@ -100,6 +110,9 @@ model Venue {
   checkIns  CheckIn[]
   actions   ActionLog[]
   override  VenueOverride?
+  requisites VenueRequisites?
+  notes     VenueNote[]
+  payouts   Payout[]
   photos    VenuePhoto[]
   events    Event[]
   reviews   Review[]
@@ -242,6 +255,7 @@ model Gift {
   redeemedAt   DateTime?
   redeemedById String?
   refundReason String?
+  refundedAt   DateTime?
   createdAt    DateTime   @default(now())
 
   venue     Venue     @relation(fields: [venueId], references: [id])
@@ -256,6 +270,8 @@ model Gift {
   @@index([venueId, code])
   @@index([recipientId, status])
   @@index([status, expiresAt])
+  @@index([venueId, paidAt])
+  @@index([venueId, refundedAt])
 }
 
 /// Сплит-платёж: на счёт Shot приходит только комиссия
@@ -301,9 +317,14 @@ model PlatformSettings {
 
 /// Индивидуальные условия заведения (комиссия, цена Pro и т. п.)
 model VenueOverride {
-  venueId   String   @id
-  values    Json     @default("{}")
-  updatedAt DateTime @updatedAt
+  venueId   String    @id
+  values    Json      @default("{}")
+  /// null — бессрочно
+  until     DateTime?
+  /// Почему дали особые условия: «партнёр запуска», «крупный клуб»
+  note      String?
+  updatedBy String?
+  updatedAt DateTime  @updatedAt
 
   venue Venue @relation(fields: [venueId], references: [id])
 }
@@ -508,6 +529,7 @@ model StaffAccount {
   name         String
   role         StaffRole
   passwordHash String
+  mustChangePassword Boolean @default(false)
   /// Секрет TOTP (base32); null — 2FA ещё не привязана
   totpSecret   String?
   lastSeenAt   DateTime?
@@ -517,6 +539,7 @@ model StaffAccount {
   sessions     StaffSession[]
   actions      StaffActionLog[]
   applications VenueApplication[]
+  venueNotes   VenueNote[]
 }
 
 model StaffSession {
@@ -549,4 +572,67 @@ model StaffActionLog {
 
   @@index([targetType, targetId, createdAt(sort: Desc)])
   @@index([staffId, createdAt(sort: Desc)])
+}
+
+/// Реквизиты для выплат. Меняет только владелец; новый счёт проверяется у платёжного провайдера
+model VenueRequisites {
+  venueId         String    @id
+  legalName       String
+  inn             String
+  ogrn            String
+  bik             String
+  account         String
+  /// Когда провайдер подтвердил счёт; null — проверка ещё идёт
+  verifiedAt      DateTime?
+  offerAcceptedAt DateTime
+  updatedAt       DateTime  @updatedAt
+
+  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+}
+
+enum PayoutStatus {
+  processing
+  paid
+  failed
+}
+
+/// Выплата заведению за закрытые рабочие сутки (Pro — каждый день, базовый — за неделю по понедельникам)
+model Payout {
+  id          String       @id @default(cuid())
+  venueId     String
+  /// Первые и последние рабочие сутки периода (даты в поясе заведения)
+  periodFrom  DateTime     @db.Date
+  periodTo    DateTime     @db.Date
+  payoutDate  DateTime     @db.Date
+  gross       Int
+  commission  Int
+  /// Доля заведения в возвратах за период — вычитается из выплаты
+  refunds     Int
+  net         Int
+  giftsCount  Int
+  status      PayoutStatus @default(processing)
+  provider    String
+  externalId  String?
+  paidAt      DateTime?
+  createdAt   DateTime     @default(now())
+
+  venue Venue @relation(fields: [venueId], references: [id])
+
+  @@unique([venueId, periodFrom])
+  @@index([venueId, payoutDate(sort: Desc)])
+  @@index([status, createdAt])
+}
+
+/// Внутренние заметки команды Shot о заведении — владельцу не видны
+model VenueNote {
+  id        String   @id @default(cuid())
+  venueId   String
+  staffId   String
+  text      String
+  createdAt DateTime @default(now())
+
+  venue Venue        @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  staff StaffAccount @relation(fields: [staffId], references: [id])
+
+  @@index([venueId, createdAt(sort: Desc)])
 }

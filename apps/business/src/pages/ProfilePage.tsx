@@ -3,7 +3,6 @@ import { useBlocker } from 'react-router';
 import { Button, Field, cn, useToast } from '@shot/ui';
 import {
   AGE_LIMITS,
-  DEFAULT_PLATFORM_SETTINGS,
   VENUE_FEATURES,
   VENUE_LIMITS,
   type OrgVenuePatch,
@@ -17,6 +16,7 @@ import { pickFile, uploadImage } from '@/lib/upload';
 import { useIsDesktop } from '@/lib/useMediaQuery';
 import { useVenueMutations, useVenueProfile } from '@/features/venue/api';
 import { PhoneField, toPhoneMask } from '@/components/PhoneField';
+import { useVenueSettings } from '@/lib/settings';
 
 /** Поля, которые сохраняются кнопкой «Сохранить». Фото, обложка и логотип сохраняются сразу после загрузки. */
 type Draft = Required<Pick<OrgVenuePatch, 'name' | 'capacity' | 'description' | 'avgCheck' | 'ageLimit' | 'features' | 'hours' | 'entranceHint' | 'phone' | 'link'>>;
@@ -48,6 +48,7 @@ export function ProfilePage() {
 function ProfileForm({ profile }: { profile: OrgVenueProfile }) {
   const toast = useToast();
   const desktop = useIsDesktop();
+  const settings = useVenueSettings();
   const { update, addPhoto, removePhoto } = useVenueMutations();
   const [draft, setDraft] = useState<Draft>(() => toDraft(profile));
   const [uploading, setUploading] = useState<'cover' | 'logo' | 'photo' | null>(null);
@@ -92,7 +93,7 @@ function ProfileForm({ profile }: { profile: OrgVenueProfile }) {
     }
   };
 
-  const hotFrom = Math.ceil(draft.capacity * DEFAULT_PLATFORM_SETTINGS.hotThreshold);
+  const hotFrom = Math.ceil(draft.capacity * settings.hotThreshold);
   const card = 'flex min-w-0 flex-col gap-4 rounded-[18px] border border-line bg-panel p-4 md:p-[22px]';
   const h2 = 'm-0 font-display text-[15px] font-medium md:text-[17px]';
 

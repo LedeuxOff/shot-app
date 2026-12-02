@@ -1,4 +1,5 @@
 import type { StaffRole } from './roles';
+import type { OverridableSetting, PlatformSettings } from './settings';
 import type { Application, ApplicationStatus } from './applications';
 
 /** Контракты админ-панели Shot (admin.shot-app.ru → /api/v1/admin/*) */
@@ -23,7 +24,65 @@ export interface AdminMe {
   name: string;
   email: string;
   role: StaffRole;
+  /** Вошёл по временному паролю — сначала задать свой */
+  mustChangePassword: boolean;
 }
+
+/* ── Настройки ── */
+
+/** Кто может менять настройки платформы и индивидуальные условия */
+export const CAN_EDIT_SETTINGS: readonly StaffRole[] = ['superadmin', 'finance'];
+
+export interface AdminSettings {
+  values: PlatformSettings;
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+
+export interface AdminOverride {
+  venueId: string;
+  venueName: string;
+  values: Partial<Pick<PlatformSettings, OverridableSetting>>;
+  until: string | null;
+  note: string | null;
+  updatedBy: string | null;
+  updatedAt: string;
+}
+
+/* ── Команда Shot ── */
+
+export interface AdminTeamMember {
+  id: string;
+  name: string;
+  email: string;
+  role: StaffRole;
+  totpEnabled: boolean;
+  invited: boolean;
+  disabled: boolean;
+  lastSeenAt: string | null;
+  lastIp: string | null;
+  isSelf: boolean;
+}
+
+export const TEAM_LOG_KINDS = ['all', 'money', 'mod', 'access'] as const;
+export type TeamLogKind = (typeof TEAM_LOG_KINDS)[number];
+
+export interface AdminLogEntry {
+  id: string;
+  at: string;
+  staff: { id: string; name: string };
+  text: string;
+  kind: Exclude<TeamLogKind, 'all'>;
+}
+
+/** Матрица прав ролей — для раздела «Команда Shot» (сверено с проверками в API) */
+export const STAFF_PERMISSIONS: [string, Record<StaffRole, boolean>][] = [
+  ['Заявки заведений', { superadmin: true, moderator: true, support: false, finance: false }],
+  ['Модерация контента', { superadmin: true, moderator: true, support: true, finance: false }],
+  ['Настройки и индивидуальные условия', { superadmin: true, moderator: false, support: false, finance: true }],
+  ['Возвраты и выплаты', { superadmin: true, moderator: false, support: false, finance: true }],
+  ['Команда и роли', { superadmin: true, moderator: false, support: false, finance: false }],
+];
 
 export const ADMIN_APPLICATION_TABS = ['new', 'rework', 'approved', 'rejected'] as const;
 export type AdminApplicationTab = (typeof ADMIN_APPLICATION_TABS)[number];

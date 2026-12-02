@@ -1,4 +1,4 @@
-import type { OrgTokenResponse } from '@shot/shared';
+import { VENUE_BANNED, type OrgTokenResponse } from '@shot/shared';
 
 /** Клиент API кабинета. Access-токен живёт только в памяти, refresh — в httpOnly cookie. */
 const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api/v1';
@@ -33,7 +33,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new ApiError(0, 'Нет связи с сервером');
   }
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { message?: string | string[] } | null;
+    const body = (await res.json().catch(() => null)) as { message?: string | string[]; code?: string } | null;
+    if (body?.code === VENUE_BANNED) window.dispatchEvent(new Event('shot:venue-banned'));
     const message = Array.isArray(body?.message) ? body.message[0] : body?.message;
     throw new ApiError(res.status, message ?? 'Что-то пошло не так');
   }

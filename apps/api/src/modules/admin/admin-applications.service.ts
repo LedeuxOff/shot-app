@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { hash } from '@node-rs/argon2';
 import type { Prisma, VenueApplication } from '@prisma/client';
 import {
@@ -24,6 +24,7 @@ import { translit } from '../../common/translit';
 import { StorageService } from '../storage/storage.service';
 import { StaffAuditService } from './staff-audit.service';
 import type { StaffPrincipal } from './staff.guard';
+import { PAYMENT_PROVIDER, type PaymentProvider } from '../payments/payment-provider';
 
 const include = { assignee: { select: { id: true, name: true } } } satisfies Prisma.VenueApplicationInclude;
 type Row = Prisma.VenueApplicationGetPayload<{ include: typeof include }>;
@@ -43,6 +44,7 @@ export class AdminApplicationsService {
     private readonly storage: StorageService,
     private readonly sms: SmsService,
     private readonly audit: StaffAuditService,
+    @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
   ) {}
 
   async list(tab: AdminApplicationTab, onlyMine: string | null): Promise<AdminApplicationList> {
@@ -140,6 +142,15 @@ export class AdminApplicationsService {
       where: { phone: app.phone, disabledAt: null, memberships: { some: { role: 'owner', disabledAt: null } } },
     });
     const password = existing ? null : tempPassword();
+    const digits = (s: string) => s.replace(/\D/g, '');
+    const requisites = {
+      legalName: (d.payout.recipient || d.company.legalName).trim(),
+      inn: digits(d.company.inn),
+      ogrn: digits(d.company.ogrn),
+      bik: digits(d.payout.bik),
+      account: digits(d.payout.account),
+    };
+    const verified = await this.provider.verifyAccount(requisites);
     const login = existing?.login ?? (await this.freeLogin(d.company.ownerName, slug));
 
     const venue = await this.prisma.$transaction(async (tx) => {
@@ -166,6 +177,9 @@ export class AdminApplicationsService {
             ? { connect: { id: existing.id } }
             : { create: { login, name: d.company.ownerName.trim(), phone: app.phone, passwordHash: await hash(password!), mustChangePassword: true } },
         },
+      });
+      await tx.venueRequisites.create({
+        data: { venueId: v.id, ...requisites, offerAcceptedAt: app.submittedAt ?? new Date(), verifiedAt: verified ? new Date() : null },
       });
       await tx.menuItem.createMany({
         data: d.menu

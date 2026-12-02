@@ -7,4 +7,5 @@ export { Field, type FieldProps } from './components/Field';
 export { Segmented, type SegmentedProps } from './components/Segmented';
 export { ToastProvider, useToast, type ToastTone } from './components/Toast';
 export { CodeInput, type CodeInputProps } from './components/CodeInput';
+export { QrCode } from './components/QrCode';
 export { ThemeProvider, useTheme, type Theme } from './theme/ThemeProvider';

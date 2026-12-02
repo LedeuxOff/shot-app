@@ -23,7 +23,20 @@ export interface OrgMeVenue {
   guestsNow: number;
   /** Окончание логинов сотрудников этого заведения: имя.<loginSuffix> */
   loginSuffix: string | null;
+  /** Ограничение от Shot: приостановка (кабинет работает) или бан (любые действия запрещены) */
+  restriction: VenueRestriction | null;
 }
+
+export interface VenueRestriction {
+  kind: 'blocked' | 'banned';
+  reason: string;
+  /** null — бессрочно */
+  until: string | null;
+}
+
+/** Код ошибки API, когда заведение забанено: клиенты показывают экран блокировки */
+export const VENUE_BANNED = 'VENUE_BANNED';
+export const SUPPORT_EMAIL = 'support@shot-app.ru';
 
 export interface OrgMe {
   account: { id: string; name: string; login: string; mustChangePassword: boolean };
