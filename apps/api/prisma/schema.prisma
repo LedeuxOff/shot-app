@@ -48,11 +48,40 @@ enum PaymentStatus {
 }
 
 /// Личный аккаунт (мобильное приложение)
+enum AgeStatus {
+  /// Возраст указан, документ не проверяли
+  unverified
+  /// Прислал документ — ждёт проверки командой Shot
+  pending
+  verified
+  rejected
+}
+
+enum CheckInVisibility {
+  everyone
+  followers
+  nobody
+}
+
 model User {
   id        String    @id @default(cuid())
   phone     String    @unique
   name      String
+  /// @ник без «@», латиница/цифры/._ — уникален без учёта регистра (хранится в нижнем)
+  nick      String?   @unique
   birthDate DateTime  @db.Date
+  ageStatus AgeStatus @default(unverified)
+  level     Int       @default(1)
+  city      String?
+  /// Как вошёл: phone | apple | google
+  authProvider String  @default("phone")
+  device       String?
+  lastSeenAt   DateTime?
+  checkInVisibility CheckInVisibility @default(everyone)
+  /// Блокировка командой Shot: до какого момента (null при bannedAt — навсегда) и причина
+  bannedAt     DateTime?
+  bannedUntil  DateTime?
+  banReason    String?
   createdAt DateTime  @default(now())
   deletedAt DateTime?
 
@@ -64,6 +93,13 @@ model User {
   postViews     PostView[]
   postLikes     PostLike[]
   postComments  PostComment[]
+  sanctions     UserSanction[]
+  reportsMade   Report[]  @relation("ReportAuthor")
+  reportsAbout  Report[]  @relation("ReportTarget")
+
+  @@index([createdAt(sort: Desc)])
+  @@index([ageStatus])
+  @@index([bannedAt])
 }
 
 /// Заведение = аккаунт организации (создаётся после одобрения заявки в админке)
@@ -540,6 +576,7 @@ model StaffAccount {
   actions      StaffActionLog[]
   applications VenueApplication[]
   venueNotes   VenueNote[]
+  sanctions    UserSanction[]
 }
 
 model StaffSession {
@@ -635,4 +672,66 @@ model VenueNote {
   staff StaffAccount @relation(fields: [staffId], references: [id])
 
   @@index([venueId, createdAt(sort: Desc)])
+}
+
+enum SanctionKind {
+  warning
+  ban
+  unban
+}
+
+/// История мер к пользователю: предупреждения, блокировки, снятия
+model UserSanction {
+  id        String       @id @default(cuid())
+  userId    String
+  staffId   String?
+  kind      SanctionKind
+  reason    String
+  /// Для блокировки: до какого момента; null — навсегда
+  until     DateTime?
+  createdAt DateTime     @default(now())
+
+  user  User          @relation(fields: [userId], references: [id])
+  staff StaffAccount? @relation(fields: [staffId], references: [id])
+
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+enum ReportTarget {
+  profile
+  post
+  comment
+  chat
+  review
+  venue
+}
+
+enum ReportStatus {
+  open
+  resolved
+  dismissed
+}
+
+/// Жалоба гостя: на человека, его контент или заведение. Разбирается в «Модерации»
+model Report {
+  id           String       @id @default(cuid())
+  authorId     String
+  targetType   ReportTarget
+  targetId     String
+  /// Чей контент — чтобы считать жалобы на человека
+  targetUserId String?
+  targetVenueId String?
+  reason       String
+  comment      String?
+  status       ReportStatus @default(open)
+  resolvedAt   DateTime?
+  resolvedBy   String?
+  createdAt    DateTime     @default(now())
+
+  author     User  @relation("ReportAuthor", fields: [authorId], references: [id])
+  targetUser User? @relation("ReportTarget", fields: [targetUserId], references: [id])
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([targetUserId, createdAt(sort: Desc)])
+  @@index([targetVenueId, createdAt(sort: Desc)])
 }

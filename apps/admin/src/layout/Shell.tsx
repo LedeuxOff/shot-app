@@ -12,7 +12,7 @@ export const NAV: { to: string; label: string; icon: IconName; ready?: boolean }
   { to: '/', label: 'Обзор', icon: 'overview' },
   { to: '/applications', label: 'Заявки заведений', icon: 'requests', ready: true },
   { to: '/venues', label: 'Заведения', icon: 'venues', ready: true },
-  { to: '/users', label: 'Пользователи', icon: 'users' },
+  { to: '/users', label: 'Пользователи', icon: 'users', ready: true },
   { to: '/moderation', label: 'Модерация', icon: 'moderation' },
   { to: '/money', label: 'Деньги', icon: 'money' },
   { to: '/promotion', label: 'Продвижение', icon: 'promo' },

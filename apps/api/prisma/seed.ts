@@ -6,6 +6,7 @@ import { PrismaClient, type VenueRole } from '@prisma/client';
 import { hash } from '@node-rs/argon2';
 import { newGiftCode, newQrToken } from '../src/modules/gifts/gift-code';
 import { localToUtc, utcToLocal } from '../src/common/business-day';
+import { translit } from '../src/common/translit';
 
 const prisma = new PrismaClient();
 const PASSWORD = 'shot12345';
@@ -63,6 +64,7 @@ async function main() {
   await seedHistory('seed_v1');
   await seedHistory('seed_v2');
   await seedCheckIns('seed_v1');
+  await seedUsers();
   await seedEvents();
   await seedReviews();
   await seedPosts();
@@ -256,6 +258,54 @@ async function seedCheckIns(venueId: string) {
     rows.push({ userId: users[i % users.length]!.id, venueId, startedAt: new Date(startedAt), expiresAt: new Date(startedAt + 3 * HOUR), endedAt: null });
   }
   await prisma.checkIn.createMany({ data: rows });
+}
+
+/** Профили гостей для админки «Пользователи»: ники, уровни, жалобы, предупреждение, блокировка и проверка возраста */
+async function seedUsers() {
+  if (await prisma.report.count()) return;
+  const users = await prisma.user.findMany({ orderBy: { createdAt: 'asc' } });
+  const devices = ['iPhone 14', 'iPhone 15 Pro', 'Pixel 8', 'Galaxy S23', 'iPhone 13', 'Redmi Note 12'];
+  for (const [i, u] of users.entries()) {
+    await prisma.user.update({
+      where: { id: u.id },
+      data: {
+        nick: u.nick ?? `${translit(u.name) || 'guest'}.${i + 1}`.toLowerCase(),
+        level: 3 + ((i * 37) % 300),
+        city: 'Москва',
+        ageStatus: 'verified',
+        authProvider: ['phone', 'apple', 'google'][i % 3]!,
+        device: devices[i % devices.length]!,
+        lastSeenAt: new Date(Date.now() - (i + 1) * 3 * HOUR),
+        createdAt: new Date(Date.now() - (60 - i) * 24 * HOUR),
+      },
+    });
+  }
+  const max = users[0]!;
+  await prisma.user.update({ where: { id: max.id }, data: { nick: 'night.max', level: 54 } });
+  const authors = users.slice(1, 6);
+  const reports: [string, string, string, string | null][] = [
+    ['post', 'p1', 'violence', 'Видео из «Неона», драка у бара'],
+    ['post', 'p1', 'violence', null],
+    ['post', 'p1', 'violence', null],
+    ['chat', 'c1', 'abuse', 'Оскорбления в личных сообщениях'],
+    ['profile', max.id, 'other', 'Чужое фото в профиле'],
+  ];
+  for (const [i, [targetType, targetId, reason, comment]] of reports.entries()) {
+    await prisma.report.create({
+      data: { authorId: authors[i]!.id, targetType: targetType as 'post', targetId, targetUserId: max.id, reason, comment, createdAt: new Date(Date.now() - (i + 2) * 5 * HOUR) },
+    });
+  }
+  const anna = await prisma.staffAccount.findFirst({ where: { role: 'moderator' } });
+  await prisma.userSanction.create({ data: { userId: max.id, staffId: anna?.id, kind: 'warning', reason: 'оскорбления', createdAt: new Date(Date.now() - 20 * 24 * HOUR) } });
+
+  await prisma.user.create({ data: { phone: '+79993000001', name: 'Глеб', nick: 'gleb_fast', birthDate: new Date('2007-11-03'), ageStatus: 'pending', authProvider: 'phone', device: 'Pixel 7', city: 'Москва' } });
+  const spam = await prisma.user.create({
+    data: { phone: '+79993000002', name: 'spam_bar', nick: 'spam_bar', birthDate: new Date('1995-01-01'), level: 2, ageStatus: 'verified', bannedAt: new Date(Date.now() - 2 * 24 * HOUR), bannedUntil: new Date(Date.now() + 5 * 24 * HOUR), banReason: 'спам', createdAt: new Date(Date.now() - 4 * 24 * HOUR) },
+  });
+  for (let i = 0; i < 14; i++) {
+    await prisma.report.create({ data: { authorId: users[(i % (users.length - 1)) + 1]!.id, targetType: 'chat', targetId: `spam${i}`, targetUserId: spam.id, reason: 'spam', comment: 'Рассылает рекламу бара в личку' } });
+  }
+  await prisma.userSanction.create({ data: { userId: spam.id, staffId: anna?.id, kind: 'ban', reason: 'спам', until: new Date(Date.now() + 5 * 24 * HOUR) } });
 }
 
 /** Афиша «Полночь · Покровка»: даты считаются от сегодняшнего дня */

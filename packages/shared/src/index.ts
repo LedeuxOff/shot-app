@@ -14,3 +14,4 @@ export * from './admin';
 export * from './finance';
 export * from './overview';
 export * from './admin-venues';
+export * from './admin-users';

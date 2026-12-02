@@ -14,6 +14,8 @@ import { AdminTeamService } from './admin-team.service';
 import { AdminVenuesController } from './admin-venues.controller';
 import { AdminVenuesService } from './admin-venues.service';
 import { FinanceModule } from '../finance/finance.module';
+import { AdminUsersController } from './admin-users.controller';
+import { AdminUsersService } from './admin-users.service';
 
 /**
  * Админ-панель Shot. В проде /api/v1/admin/* доступен только из VPN (правило на балансировщике),
@@ -21,7 +23,7 @@ import { FinanceModule } from '../finance/finance.module';
  */
 @Module({
   imports: [JwtModule.register({ secret: env.JWT_ACCESS_SECRET }), FinanceModule],
-  controllers: [AdminAuthController, AdminApplicationsController, AdminSettingsController, AdminTeamController, AdminVenuesController],
-  providers: [AdminAuthService, AdminApplicationsService, AdminSettingsService, AdminTeamService, AdminVenuesService, StaffAuditService, StaffGuard],
+  controllers: [AdminAuthController, AdminApplicationsController, AdminSettingsController, AdminTeamController, AdminVenuesController, AdminUsersController],
+  providers: [AdminAuthService, AdminApplicationsService, AdminSettingsService, AdminTeamService, AdminVenuesService, AdminUsersService, StaffAuditService, StaffGuard],
 })
 export class AdminModule {}

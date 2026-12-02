@@ -7,6 +7,8 @@ import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { VenuesPage } from '@/pages/VenuesPage';
 import { VenuePage } from '@/pages/VenuePage';
+import { UsersPage } from '@/pages/UsersPage';
+import { UserPage } from '@/pages/UserPage';
 import { TeamPage } from '@/pages/TeamPage';
 import { ChangePasswordPage } from '@/pages/ChangePasswordPage';
 import { SessionProvider, useSession } from './session';
@@ -40,6 +42,8 @@ export const router = createBrowserRouter([
               { path: 'settings', element: <SettingsPage /> },
               { path: 'venues', element: <VenuesPage /> },
               { path: 'venues/:id', element: <VenuePage /> },
+              { path: 'users', element: <UsersPage /> },
+              { path: 'users/:id', element: <UserPage /> },
               { path: 'team', element: <TeamPage /> },
               ...NAV.filter((n) => n.to !== '/' && !n.ready).map((n) => ({ path: n.to.slice(1), element: <PlaceholderPage title={n.label} /> })),
             ],

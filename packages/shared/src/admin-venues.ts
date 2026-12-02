@@ -6,6 +6,9 @@ export const ADMIN_VENUE_TABS = ['all', 'active', 'blocked', 'banned', 'pro'] as
 export type AdminVenueTab = (typeof ADMIN_VENUE_TABS)[number];
 
 /** Приостановить и вернуть — модерация; тариф и комиссия — финансы */
+/** Размеры страниц в таблицах админки */
+export const PAGE_SIZES = [30, 50, 100] as const;
+
 export const CAN_BLOCK_VENUES: readonly StaffRole[] = ['superadmin', 'moderator'];
 export const CAN_EDIT_PLAN: readonly StaffRole[] = ['superadmin', 'finance'];
 /** Бан с возвратом денег гостям — только суперадмин */
@@ -32,8 +35,8 @@ export interface AdminVenueRow {
 export interface AdminVenueList {
   counts: Record<AdminVenueTab, number>;
   items: AdminVenueRow[];
-  /** Следующая страница — смещение */
-  next: number | null;
+  /** Сколько нашлось по текущей вкладке и поиску — для пагинации */
+  found: number;
 }
 
 export interface AdminVenue {

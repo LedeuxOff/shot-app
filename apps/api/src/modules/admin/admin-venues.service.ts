@@ -15,7 +15,6 @@ import { StaffAuditService } from './staff-audit.service';
 import type { StaffPrincipal } from './staff.guard';
 
 const DAY = 86_400_000;
-const PAGE = 30;
 const short = (name: string | null) => {
   if (!name) return '—';
   const [first, last] = name.trim().split(/\s+/);
@@ -56,7 +55,7 @@ export class AdminVenuesService {
   ) {}
   private readonly log = new Logger('AdminVenues');
 
-  async list(tab: AdminVenueTab, q: string | undefined, offset: number): Promise<AdminVenueList> {
+  async list(tab: AdminVenueTab, q: string | undefined, page: number, size: number): Promise<AdminVenueList> {
     const now = new Date();
     const since = new Date(now.getTime() - 30 * DAY);
     const where: Prisma.Sql[] = [Prisma.sql`TRUE`];
@@ -70,7 +69,7 @@ export class AdminVenuesService {
       where.push(Prisma.sql`(v.name ILIKE ${like} OR v.address ILIKE ${like} OR EXISTS (SELECT 1 FROM "VenueRequisites" r WHERE r."venueId" = v.id AND (r.inn = ${query.replace(/\D/g, '') || '-'} OR r."legalName" ILIKE ${like})))`);
     }
 
-    const [rows, counts, { hotThreshold }] = await Promise.all([
+    const [rows, counts, { hotThreshold }, found] = await Promise.all([
       this.prisma.$queryRaw<Row[]>`
         SELECT v.id, v.name, v.formats, v."logoKey", v.plan::text plan, v.capacity, v.status::text status,
           s.sales,
@@ -84,7 +83,7 @@ export class AdminVenuesService {
         LEFT JOIN (SELECT "venueId", SUM(amount) sales FROM "Gift" WHERE "paidAt" >= ${since} GROUP BY "venueId") s ON s."venueId" = v.id
         WHERE ${Prisma.join(where, ' AND ')}
         ORDER BY s.sales DESC NULLS LAST, v."createdAt" DESC
-        LIMIT ${PAGE + 1} OFFSET ${offset}`,
+        LIMIT ${size} OFFSET ${(page - 1) * size}`,
       Promise.all([
         this.prisma.venue.count(),
         this.prisma.venue.count({ where: { status: 'active' } }),
@@ -93,9 +92,10 @@ export class AdminVenuesService {
         this.prisma.venue.count({ where: { plan: 'pro' } }),
       ]),
       this.settings.platform(),
+      this.prisma.$queryRaw<{ n: bigint }[]>`SELECT count(*) n FROM "Venue" v WHERE ${Prisma.join(where, ' AND ')}`.then((r) => Number(r[0]?.n ?? 0)),
     ]);
 
-    const items: AdminVenueRow[] = rows.slice(0, PAGE).map((r) => {
+    const items: AdminVenueRow[] = rows.map((r) => {
       const present = Number(r.present);
       return {
         id: r.id,
@@ -114,7 +114,7 @@ export class AdminVenuesService {
       };
     });
     const [all, active, blocked, banned, pro] = counts;
-    return { counts: { all, active, blocked, banned, pro }, items, next: rows.length > PAGE ? offset + PAGE : null };
+    return { counts: { all, active, blocked, banned, pro }, items, found };
   }
 
   private state(status: string, verified: boolean | null, hasMenu: boolean): AdminVenueState {
