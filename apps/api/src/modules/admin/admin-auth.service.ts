@@ -11,6 +11,7 @@ import { sha256 } from '../../common/crypto';
 import { newTotpSecret, otpauthUrl, verifyTotp } from '../../common/totp';
 import { StaffAuditService } from './staff-audit.service';
 import type { StaffJwt } from './staff.guard';
+import { env } from '../../config/env';
 
 const CHALLENGE_TTL = 300;
 export const STAFF_REFRESH_DAYS = 7;
@@ -42,6 +43,9 @@ export class AdminAuthService {
     const ok = await verify(staff?.passwordHash ?? (await this.dummyHash), password);
     if (!staff || !ok || staff.disabledAt) throw new UnauthorizedException(INVALID);
 
+    // Локально можно без аутентификатора (ADMIN_2FA=off); в production такой env не пропускает конфиг
+    if (env.ADMIN_2FA === 'off') return { status: 'skip', staffId: staff.id } as unknown as AdminLoginResponse;
+
     const challengeId = randomUUID();
     const enrollSecret = staff.totpSecret ? undefined : newTotpSecret();
     const data: Challenge = { staffId: staff.id, enrollSecret, attempts: 0 };
@@ -49,6 +53,13 @@ export class AdminAuthService {
     return enrollSecret
       ? { status: 'enroll', challengeId, secret: enrollSecret, otpauthUrl: otpauthUrl(enrollSecret, staff.email) }
       : { status: 'totp', challengeId };
+  }
+
+  /** Вход без второго фактора — только при ADMIN_2FA=off */
+  async loginWithout2fa(staffId: string, meta: { ip: string; userAgent?: string }) {
+    if (env.ADMIN_2FA !== 'off') throw new UnauthorizedException();
+    await this.audit.log({ id: staffId, ip: meta.ip }, 'auth.login', undefined, { ua: meta.userAgent?.slice(0, 200) ?? null, twoFactor: 'off' });
+    return this.issue(staffId, meta);
   }
 
   /** Код из аутентификатора → сессия. При первой привязке сохраняем секрет */

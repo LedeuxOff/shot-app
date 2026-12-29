@@ -16,6 +16,8 @@ export const CAN_REVIEW_APPLICATIONS: readonly StaffRole[] = ['superadmin', 'mod
 
 /** Вход: пароль → код из приложения-аутентификатора. Если 2FA ещё не настроена — сначала привязка */
 export type AdminLoginResponse =
+  /** Локальная разработка с ADMIN_2FA=off — сразу вошли */
+  | { status: 'ok'; accessToken: string }
   | { status: 'totp'; challengeId: string }
   | { status: 'enroll'; challengeId: string; secret: string; otpauthUrl: string };
 

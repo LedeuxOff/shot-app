@@ -20,6 +20,14 @@ import { SettingsModule } from './modules/settings/settings.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { FinanceModule } from './modules/finance/finance.module';
 import { OverviewModule } from './modules/overview/overview.module';
+import { BookingsModule } from './modules/bookings/bookings.module';
+import { SubscriptionModule } from './modules/subscription/subscription.module';
+import { PromoModule } from './modules/promo/promo.module';
+import { RatingModule } from './modules/rating/rating.module';
+import { PromotionModule } from './modules/promotion/promotion.module';
+import { PushModule } from './modules/push/push.module';
+import { AppAuthModule } from './modules/app-auth/app-auth.module';
+import { AppFeedModule } from './modules/app-feed/app-feed.module';
 
 /**
  * Модульный монолит. Правило: модуль работает только со своими таблицами,
@@ -31,6 +39,6 @@ import { OverviewModule } from './modules/overview/overview.module';
  * moderation, admin, notifications (очередь BullMQ).
  */
 @Module({
-  imports: [PrismaModule, RedisModule, CommonModule, HealthModule, SettingsModule, AuditModule, OrgAuthModule, GiftsModule, MenuModule, StaffModule, StorageModule, VenueModule, EventsModule, ReviewsModule, PostsModule, JoinModule, GeoModule, AdminModule, PaymentsModule, FinanceModule, OverviewModule],
+  imports: [PrismaModule, RedisModule, CommonModule, HealthModule, SettingsModule, AuditModule, OrgAuthModule, GiftsModule, MenuModule, StaffModule, StorageModule, VenueModule, EventsModule, ReviewsModule, PostsModule, JoinModule, GeoModule, AdminModule, PaymentsModule, FinanceModule, OverviewModule, BookingsModule, SubscriptionModule, PromoModule, RatingModule, PromotionModule, PushModule, AppAuthModule, AppFeedModule],
 })
 export class AppModule {}

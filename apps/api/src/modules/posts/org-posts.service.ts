@@ -18,7 +18,7 @@ export class OrgPostsService {
 
   async stories(venueId: string): Promise<OrgStory[]> {
     const rows = await this.prisma.post.findMany({
-      where: { venueId, kind: 'story', deletedAt: null, expiresAt: { gt: new Date() } },
+      where: { venueId, userId: null, kind: 'story', deletedAt: null, expiresAt: { gt: new Date() } },
       orderBy: { createdAt: 'desc' },
       take: 50,
     });
@@ -26,7 +26,7 @@ export class OrgPostsService {
   }
 
   async list(venueId: string, filter: PostFilter, cursor?: string, limit = 24): Promise<OrgPostList> {
-    const base: Prisma.PostWhereInput = { venueId, kind: 'post', deletedAt: null };
+    const base: Prisma.PostWhereInput = { venueId, userId: null, kind: 'post', deletedAt: null };
     const where = (f: PostFilter): Prisma.PostWhereInput => (f === 'all' ? base : { ...base, mediaType: f });
     const c = decodeCursor(cursor);
     const since = new Date(Date.now() - 30 * 86_400_000);
@@ -41,8 +41,8 @@ export class OrgPostsService {
       this.prisma.post.count({ where: where('all') }),
       this.prisma.post.count({ where: where('photo') }),
       this.prisma.post.count({ where: where('video') }),
-      this.prisma.post.aggregate({ where: { venueId, deletedAt: null, createdAt: { gte: since } }, _sum: { views: true } }),
-      this.prisma.postLike.count({ where: { post: { venueId, deletedAt: null }, createdAt: { gte: since } } }),
+      this.prisma.post.aggregate({ where: { venueId, userId: null, deletedAt: null, createdAt: { gte: since } }, _sum: { views: true } }),
+      this.prisma.postLike.count({ where: { post: { venueId, userId: null, deletedAt: null }, createdAt: { gte: since } } }),
     ]);
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
@@ -58,7 +58,7 @@ export class OrgPostsService {
 
   async detail(venueId: string, id: string): Promise<OrgPostDetail> {
     const post = await this.prisma.post.findFirst({
-      where: { id, venueId, deletedAt: null },
+      where: { id, venueId, userId: null, deletedAt: null },
       include: {
         author: { select: { role: true, account: { select: { name: true } } } },
         comments: { where: { hiddenAt: null }, orderBy: { createdAt: 'desc' }, take: 20, include: { user: { select: { name: true } } } },

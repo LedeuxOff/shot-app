@@ -47,6 +47,7 @@ export function VenuePage() {
     ['Формат', v.profile.formats.join(' · ') || '—'],
     ['Адрес', v.profile.address],
     ['Вместимость', `${v.profile.capacity} · HOT с ${v.profile.hotFrom}`],
+    ['Схема зала', v.profile.floorSeats > 0 ? `${v.profile.floors} эт. · ${v.profile.floorSeats} столов` : v.profile.floors ? 'нарисована, без столов' : 'не нарисована'],
     ['Рейтинг', v.profile.rating === null ? 'нет отзывов' : `${v.profile.rating.toFixed(1).replace('.', ',')} · ${v.profile.reviews} отзывов`],
     ['Публикации', String(v.profile.posts)],
     ['События', String(v.profile.events)],

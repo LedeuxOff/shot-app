@@ -4,8 +4,9 @@ import { REDIS } from '../../redis/redis.module';
 import { SmsService } from '../../common/sms.service';
 import { venueStatusKey } from '../org-auth/org-auth.guard';
 import { PAYMENT_PROVIDER, type PaymentProvider } from '../payments/payment-provider';
+import { SubscriptionService } from '../subscription/subscription.service';
 import { Prisma } from '@prisma/client';
-import type { AdminVenue, AdminVenueList, AdminVenueRow, AdminVenueState, AdminVenueTab } from '@shot/shared';
+import type { AdminVenue, AdminVenueList, AdminVenueRow, AdminVenueState, AdminVenueTab, AdminFloorFilter } from '@shot/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { SettingsService } from '../settings/settings.service';
@@ -38,6 +39,8 @@ type Row = {
   owner: string | null;
   verified: boolean | null;
   has_menu: boolean;
+  floorSeats: number;
+  has_floor: boolean;
 };
 
 /** «Заведения» в админке: список с продажами за 30 дней и карточка с управлением */
@@ -52,10 +55,11 @@ export class AdminVenuesService {
     private readonly sms: SmsService,
     @Inject(REDIS) private readonly redis: Redis,
     @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
+    private readonly subs: SubscriptionService,
   ) {}
   private readonly log = new Logger('AdminVenues');
 
-  async list(tab: AdminVenueTab, q: string | undefined, page: number, size: number): Promise<AdminVenueList> {
+  async list(tab: AdminVenueTab, q: string | undefined, page: number, size: number, floor: AdminFloorFilter = 'all'): Promise<AdminVenueList> {
     const now = new Date();
     const since = new Date(now.getTime() - 30 * DAY);
     const where: Prisma.Sql[] = [Prisma.sql`TRUE`];
@@ -63,6 +67,8 @@ export class AdminVenuesService {
     if (tab === 'blocked') where.push(Prisma.sql`v.status = 'blocked'`);
     if (tab === 'banned') where.push(Prisma.sql`v.status = 'banned'`);
     if (tab === 'pro') where.push(Prisma.sql`v.plan = 'pro'`);
+    if (floor === 'yes') where.push(Prisma.sql`v."floorSeats" > 0`);
+    if (floor === 'no') where.push(Prisma.sql`v."floorSeats" = 0`);
     const query = q?.trim();
     if (query) {
       const like = `%${query.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
@@ -71,7 +77,7 @@ export class AdminVenuesService {
 
     const [rows, counts, { hotThreshold }, found] = await Promise.all([
       this.prisma.$queryRaw<Row[]>`
-        SELECT v.id, v.name, v.formats, v."logoKey", v.plan::text plan, v.capacity, v.status::text status,
+        SELECT v.id, v.name, v.formats, v."logoKey", v.plan::text plan, v.capacity, v.status::text status, v."floorSeats", EXISTS (SELECT 1 FROM "VenueFloor" f WHERE f."venueId" = v.id) has_floor,
           s.sales,
           (SELECT count(*) FROM "CheckIn" c WHERE c."venueId" = v.id AND c."endedAt" IS NULL AND c."startedAt" <= ${now} AND c."expiresAt" > ${now}) present,
           (SELECT avg(score)::float FROM "Review" r WHERE r."venueId" = v.id AND r."hiddenAt" IS NULL) rating,
@@ -111,6 +117,8 @@ export class AdminVenuesService {
         rating: r.rating === null ? null : Math.round(r.rating * 10) / 10,
         reports: Number(r.reports),
         state: this.state(r.status, r.verified, r.has_menu),
+        floorSeats: r.floorSeats,
+        hasFloor: r.has_floor,
       };
     });
     const [all, active, blocked, banned, pro] = counts;
@@ -133,7 +141,7 @@ export class AdminVenuesService {
         override: true,
         members: { include: { account: true }, orderBy: { createdAt: 'asc' } },
         notes: { include: { staff: { select: { name: true } } }, orderBy: { createdAt: 'desc' }, take: 20 },
-        _count: { select: { menu: true, posts: { where: { deletedAt: null } }, events: { where: { status: 'published' } } } },
+        _count: { select: { menu: true, floors: true, posts: { where: { deletedAt: null, userId: null } }, events: { where: { status: 'published' } } } },
       },
     });
     if (!v) throw new NotFoundException('Заведение не найдено');
@@ -200,6 +208,8 @@ export class AdminVenuesService {
         reviews: rating.count,
         posts: v._count.posts,
         events: v._count.events,
+        floorSeats: v.floorSeats,
+        floors: v._count.floors,
       },
       staff: v.members.map((m) => ({
         id: m.id,
@@ -344,6 +354,8 @@ export class AdminVenuesService {
     await this.venue(id);
     if (plan === 'pro' && (!until || new Date(until).getTime() <= Date.now())) throw new BadRequestException('Укажите дату окончания Pro в будущем');
     await this.prisma.venue.update({ where: { id }, data: { plan, planUntil: plan === 'pro' ? new Date(until!) : null } });
+    if (plan === 'pro') await this.subs.grantManual(id, new Date(until!));
+    else await this.subs.revokeManual(id);
     await this.audit.log(staff, 'venue.plan', { type: 'venue', id }, { plan, until });
     return this.get(id);
   }

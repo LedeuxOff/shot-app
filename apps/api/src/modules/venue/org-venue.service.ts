@@ -38,7 +38,10 @@ export class OrgVenueService {
       hours: Array.isArray(v.hours) && v.hours.length === 7 ? (v.hours as unknown as DayHours[]) : DEFAULT_HOURS,
       entranceHint: v.entranceHint,
       phone: v.phone,
-      link: v.link,
+      website: v.link,
+      telegram: v.telegram,
+      instagram: v.instagram,
+      vk: v.vk,
       coverUrl: this.storage.url(v.coverKey),
       logoUrl: this.storage.url(v.logoKey),
       photos: v.photos.map((p) => ({ id: p.id, url: this.storage.url(p.key) })),
@@ -49,12 +52,13 @@ export class OrgVenueService {
   }
 
   async update(actor: OrgPrincipal, patch: OrgVenuePatch): Promise<OrgVenueProfile> {
-    const { coverKey, logoKey, hours, ...rest } = patch;
+    const { coverKey, logoKey, hours, website, ...rest } = patch;
     if (coverKey) await this.storage.assertUploaded(`venues/${actor.venueId}`, 'cover', coverKey);
     if (logoKey) await this.storage.assertUploaded(`venues/${actor.venueId}`, 'logo', logoKey);
 
     const data: Prisma.VenueUpdateInput = {
       ...rest,
+      ...(website !== undefined && { link: website }),
       ...(coverKey !== undefined && { coverKey }),
       ...(logoKey !== undefined && { logoKey }),
       ...(hours !== undefined && { hours: hours as unknown as Prisma.InputJsonValue }),

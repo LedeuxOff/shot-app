@@ -9,16 +9,16 @@ import { api } from '@/lib/api';
 import { Logo } from './Logo';
 
 export const NAV: { to: string; label: string; icon: IconName; ready?: boolean }[] = [
-  { to: '/', label: 'Обзор', icon: 'overview' },
+  { to: '/', label: 'Обзор', icon: 'overview', ready: true },
   { to: '/applications', label: 'Заявки заведений', icon: 'requests', ready: true },
   { to: '/venues', label: 'Заведения', icon: 'venues', ready: true },
   { to: '/users', label: 'Пользователи', icon: 'users', ready: true },
-  { to: '/moderation', label: 'Модерация', icon: 'moderation' },
-  { to: '/money', label: 'Деньги', icon: 'money' },
-  { to: '/promotion', label: 'Продвижение', icon: 'promo' },
-  { to: '/push', label: 'Рассылки', icon: 'push' },
-  { to: '/rating', label: 'Рейтинг и задания', icon: 'rating' },
-  { to: '/codes', label: 'Промокоды', icon: 'codes' },
+  { to: '/moderation', label: 'Модерация', icon: 'moderation', ready: true },
+  { to: '/money', label: 'Деньги', icon: 'money', ready: true },
+  { to: '/promotion', label: 'Продвижение', icon: 'promo', ready: true },
+  { to: '/push', label: 'Рассылки', icon: 'push', ready: true },
+  { to: '/rating', label: 'Рейтинг и задания', icon: 'rating', ready: true },
+  { to: '/codes', label: 'Промокоды', icon: 'codes', ready: true },
   { to: '/team', label: 'Команда Shot', icon: 'team', ready: true },
   { to: '/settings', label: 'Настройки', icon: 'settings', ready: true },
 ];

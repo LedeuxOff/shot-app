@@ -12,10 +12,17 @@ const prisma = new PrismaClient();
 const PASSWORD = 'shot12345';
 
 const venues = [
-  { id: 'seed_v1', slug: 'polnoch', name: 'Полночь · Покровка', address: 'Москва, ул. Покровка, 17', capacity: 40, plan: 'pro' as const },
-  { id: 'seed_v2', slug: 'patriki', name: 'Полночь · Патриаршие', address: 'Москва, Малая Бронная, 24', capacity: 30, plan: 'basic' as const },
-  { id: 'seed_v3', slug: 'teplaya', name: 'Тёплая · Чистые пруды', address: 'Москва, Чистопрудный б-р, 12', capacity: 60, plan: 'basic' as const },
+  { id: 'seed_v1', slug: 'polnoch', name: 'Полночь · Покровка', address: 'Москва, ул. Покровка, 17', capacity: 40, plan: 'pro' as const, formats: ['Коктейльный бар'] },
+  { id: 'seed_v2', slug: 'patriki', name: 'Полночь · Патриаршие', address: 'Москва, Малая Бронная, 24', capacity: 30, plan: 'basic' as const, formats: ['Бар'] },
+  { id: 'seed_v3', slug: 'teplaya', name: 'Тёплая · Чистые пруды', address: 'Москва, Чистопрудный б-р, 12', capacity: 60, plan: 'basic' as const, formats: ['Клуб'] },
 ];
+
+/** Точки на карте для тестовых заведений: [широта, долгота] */
+const points: Record<string, [number, number]> = {
+  seed_v1: [55.7594, 37.6457],
+  seed_v2: [55.7633, 37.5945],
+  seed_v3: [55.762, 37.6413],
+};
 
 const PROFILE = {
   description: 'Коктейльный бар. По пятницам и субботам — диджеи до утра, по четвергам джаз. Фирменный шот «Полночь» с маракуйей и чили.',
@@ -26,7 +33,9 @@ const PROFILE = {
   ].map((h) => (h ? { open: true, from: h[0]!, to: h[1]! } : { open: false, from: '18:00', to: '00:00' })),
   entranceHint: 'Арка справа от кофейни, дверь в подвал',
   phone: '+7 495 000-17-17',
-  link: 't.me/polnoch_bar',
+  link: 'polnoch.bar',
+  telegram: 'polnoch_bar',
+  instagram: 'polnoch.bar',
 };
 
 const accounts: { login: string; name: string; phone?: string; mustChangePassword: boolean; roles: [string, VenueRole][] }[] = [
@@ -40,7 +49,9 @@ async function main() {
   const passwordHash = await hash(PASSWORD);
 
   for (const v of venues) {
-    await prisma.venue.upsert({ where: { id: v.id }, update: { slug: v.slug }, create: { ...v, ...PROFILE, status: 'active' } });
+    await prisma.venue.upsert({ where: { id: v.id }, update: { slug: v.slug, formats: v.formats }, create: { ...v, ...PROFILE, status: 'active' } });
+    const [lat, lng] = points[v.id]!;
+    await prisma.$executeRaw`UPDATE "Venue" SET location = ST_SetSRID(ST_MakePoint(${lng}::float8, ${lat}::float8), 4326)::geography WHERE id = ${v.id} AND location IS NULL`;
   }
 
   for (const a of accounts) {
@@ -64,10 +75,10 @@ async function main() {
   await seedHistory('seed_v1');
   await seedHistory('seed_v2');
   await seedCheckIns('seed_v1');
-  await seedUsers();
   await seedEvents();
   await seedReviews();
   await seedPosts();
+  await seedUsers();
 
   console.log(`Seed готов. Логины: ${accounts.map((a) => a.login).join(', ')} · пароль: ${PASSWORD}`);
 }
@@ -283,17 +294,29 @@ async function seedUsers() {
   const max = users[0]!;
   await prisma.user.update({ where: { id: max.id }, data: { nick: 'night.max', level: 54 } });
   const authors = users.slice(1, 6);
+  // Комментарий Максима под публикацией бара — на него жалобы за насилие
+  const post = await prisma.post.findFirst({ where: { venueId: 'seed_v1', deletedAt: null }, orderBy: { createdAt: 'desc' } });
+  const comment = post ? await prisma.postComment.create({ data: { postId: post.id, userId: max.id, text: 'вот так у нас разбираются с теми кто лезет без очереди 😂', createdAt: new Date(Date.now() - 22 * HOUR) } }) : null;
   const reports: [string, string, string, string | null][] = [
-    ['post', 'p1', 'violence', 'Видео из «Неона», драка у бара'],
-    ['post', 'p1', 'violence', null],
-    ['post', 'p1', 'violence', null],
-    ['chat', 'c1', 'abuse', 'Оскорбления в личных сообщениях'],
+    ...(comment ? ([['comment', comment.id, 'violence', null], ['comment', comment.id, 'violence', null], ['comment', comment.id, 'violence', 'Призывает к драке']] as [string, string, string, string | null][]) : []),
+    ['chat', `chat_${max.id}`, 'abuse', 'Оскорбления в личных сообщениях: «ещё раз напишешь — пожалеешь»'],
     ['profile', max.id, 'other', 'Чужое фото в профиле'],
   ];
-  for (const [i, [targetType, targetId, reason, comment]] of reports.entries()) {
+  for (const [i, [targetType, targetId, reason, comment2]] of reports.entries()) {
     await prisma.report.create({
-      data: { authorId: authors[i]!.id, targetType: targetType as 'post', targetId, targetUserId: max.id, reason, comment, createdAt: new Date(Date.now() - (i + 2) * 5 * HOUR) },
+      data: { authorId: authors[i]!.id, targetType: targetType as 'post', targetId, targetUserId: max.id, reason, comment: comment2, createdAt: new Date(Date.now() - (i + 2) * 5 * HOUR) },
     });
+  }
+  // Отзыв с оскорблениями — пожаловались гость и само заведение
+  const review = await prisma.review.findFirst({ where: { venueId: 'seed_v1', text: { not: null } }, orderBy: { score: 'asc' } });
+  if (review) {
+    await prisma.report.create({ data: { authorId: authors[0]!.id, targetType: 'review', targetId: review.id, targetUserId: review.userId, targetVenueId: 'seed_v1', reason: 'abuse' } });
+    await prisma.report.create({ data: { authorVenueId: 'seed_v1', targetType: 'review', targetId: review.id, targetUserId: review.userId, targetVenueId: 'seed_v1', reason: 'other', comment: 'Гость не был у нас в этот вечер' } });
+  }
+  // Сторис бара — реклама алкоголя
+  const story = await prisma.post.findFirst({ where: { venueId: 'seed_v1', kind: 'story' } });
+  if (story) {
+    for (const a of authors.slice(2, 4)) await prisma.report.create({ data: { authorId: a.id, targetType: 'post', targetId: story.id, targetVenueId: 'seed_v1', reason: 'other', comment: 'Реклама алкоголя' } });
   }
   const anna = await prisma.staffAccount.findFirst({ where: { role: 'moderator' } });
   await prisma.userSanction.create({ data: { userId: max.id, staffId: anna?.id, kind: 'warning', reason: 'оскорбления', createdAt: new Date(Date.now() - 20 * 24 * HOUR) } });
@@ -302,8 +325,9 @@ async function seedUsers() {
   const spam = await prisma.user.create({
     data: { phone: '+79993000002', name: 'spam_bar', nick: 'spam_bar', birthDate: new Date('1995-01-01'), level: 2, ageStatus: 'verified', bannedAt: new Date(Date.now() - 2 * 24 * HOUR), bannedUntil: new Date(Date.now() + 5 * 24 * HOUR), banReason: 'спам', createdAt: new Date(Date.now() - 4 * 24 * HOUR) },
   });
+  // Одна рассылка в личку — много жалоб на неё
   for (let i = 0; i < 14; i++) {
-    await prisma.report.create({ data: { authorId: users[(i % (users.length - 1)) + 1]!.id, targetType: 'chat', targetId: `spam${i}`, targetUserId: spam.id, reason: 'spam', comment: 'Рассылает рекламу бара в личку' } });
+    await prisma.report.create({ data: { authorId: users[(i % (users.length - 1)) + 1]!.id, targetType: 'chat', targetId: `chat_${spam.id}`, targetUserId: spam.id, reason: 'spam', comment: 'Рассылает рекламу бара в личку' } });
   }
   await prisma.userSanction.create({ data: { userId: spam.id, staffId: anna?.id, kind: 'ban', reason: 'спам', until: new Date(Date.now() + 5 * 24 * HOUR) } });
 }

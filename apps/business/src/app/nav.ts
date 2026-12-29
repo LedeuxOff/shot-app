@@ -7,6 +7,8 @@ export interface NavItem {
   icon: IconName;
   /** Пункт виден, только если у роли есть это право */
   permission?: VenuePermission;
+  /** метка «новое» */
+  isNew?: boolean;
 }
 
 export const NAV: NavItem[] = [
@@ -14,6 +16,7 @@ export const NAV: NavItem[] = [
   { to: '/profile', label: 'Профиль заведения', icon: 'venue', permission: VenuePermission.Team },
   { to: '/menu', label: 'Меню', icon: 'menu', permission: VenuePermission.ManageMenuEvents },
   { to: '/gifts', label: 'Угощения и QR', icon: 'gifts', permission: VenuePermission.RedeemQr },
+  { to: '/bookings', label: 'Бронирования', icon: 'bookings', permission: VenuePermission.ManageMenuEvents, isNew: true },
   { to: '/events', label: 'События', icon: 'events', permission: VenuePermission.ManageMenuEvents },
   { to: '/posts', label: 'Публикации', icon: 'posts', permission: VenuePermission.Publish },
   { to: '/reviews', label: 'Отзывы', icon: 'reviews', permission: VenuePermission.ReplyReviews },

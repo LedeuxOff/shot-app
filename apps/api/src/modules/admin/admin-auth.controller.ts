@@ -22,12 +22,17 @@ export class AdminAuthController {
 
   @Post('login')
   @HttpCode(200)
-  login(
+  async login(
     @Body(new ZodPipe(z.object({ email: z.string().trim().toLowerCase().email('Проверьте почту'), password: z.string().min(1).max(200) })))
     body: { email: string; password: string },
     @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<AdminLoginResponse> {
-    return this.auth.login(body.email, body.password, req.ip ?? '');
+    const r = (await this.auth.login(body.email, body.password, req.ip ?? '')) as AdminLoginResponse | { status: 'skip'; staffId: string };
+    if (r.status !== 'skip') return r;
+    const { accessToken, refreshToken } = await this.auth.loginWithout2fa(r.staffId, meta(req));
+    setCookie(res, refreshToken);
+    return { status: 'ok', accessToken };
   }
 
   @Post('totp')

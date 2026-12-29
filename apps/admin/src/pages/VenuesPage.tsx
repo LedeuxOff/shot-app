@@ -1,21 +1,40 @@
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { cn } from '@shot/ui';
-import { ADMIN_VENUE_TABS, formatRub, type AdminVenueList, type AdminVenueTab } from '@shot/shared';
+import { ADMIN_FLOOR_FILTERS, ADMIN_VENUE_TABS, formatRub, type AdminFloorFilter, type AdminVenueList, type AdminVenueTab } from '@shot/shared';
 import { api } from '@/lib/api';
 import { useTableParams } from '@/lib/useTableParams';
 import { Pagination } from '@/components/Pagination';
 import { colorFor } from '@/lib/format';
 import { TONE } from './venue-ui';
 
+const FLOOR_LABEL: Record<AdminFloorFilter, string> = { all: 'все', yes: 'есть', no: 'нет' };
+const seatsLabel = (n: number) => {
+  const a = n % 10, b = n % 100;
+  return `${n} ${a === 1 && b !== 11 ? 'стол' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'стола' : 'столов'}`;
+};
+
 const TAB_LABEL: Record<AdminVenueTab, string> = { all: 'Все', active: 'Активные', blocked: 'Приостановлены', banned: 'Заблокированы', pro: 'Shot Pro' };
 
 export function VenuesPage() {
   const navigate = useNavigate();
   const { tab, setTab, page, setPage, size, setSize, q, setQ, query } = useTableParams(ADMIN_VENUE_TABS, 'all');
+  const [params, setParams] = useSearchParams();
+  const floor = (ADMIN_FLOOR_FILTERS as readonly string[]).includes(params.get('floor') ?? '') ? (params.get('floor') as AdminFloorFilter) : 'all';
+  const setFloor = (f: AdminFloorFilter) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (f === 'all') next.delete('floor');
+        else next.set('floor', f);
+        next.delete('page');
+        return next;
+      },
+      { replace: true },
+    );
   const list = useQuery({
-    queryKey: ['venues', tab, query, page, size],
-    queryFn: () => api<AdminVenueList>(`/admin/venues?tab=${tab}&page=${page}&size=${size}${query ? `&q=${encodeURIComponent(query)}` : ''}`),
+    queryKey: ['venues', tab, query, page, size, floor],
+    queryFn: () => api<AdminVenueList>(`/admin/venues?tab=${tab}&page=${page}&size=${size}&floor=${floor}${query ? `&q=${encodeURIComponent(query)}` : ''}`),
     placeholderData: (prev) => prev,
   });
   const first = list.data;
@@ -44,6 +63,16 @@ export function VenuesPage() {
             </button>
           ))}
           <span className="flex-1" />
+          <label className="flex h-9 items-center gap-1.5 rounded-[10px] border border-line bg-input px-3 text-[13px] font-semibold">
+            <span className="text-muted">Схема зала:</span>
+            <select value={floor} onChange={(e) => setFloor(e.target.value as AdminFloorFilter)} aria-label="Фильтр по схеме зала" className="cursor-pointer bg-transparent font-bold text-text outline-none">
+              {ADMIN_FLOOR_FILTERS.map((f) => (
+                <option key={f} value={f}>
+                  {FLOOR_LABEL[f]}
+                </option>
+              ))}
+            </select>
+          </label>
           <input
             type="search"
             value={q}
@@ -64,6 +93,7 @@ export function VenuesPage() {
               <tr>
                 <th className={th}>Заведение</th>
                 <th className={th}>Тариф</th>
+                <th className={cn(th, 'hidden lg:table-cell')}>Схема зала</th>
                 <th className={cn(th, 'hidden lg:table-cell')}>Сейчас</th>
                 <th className={th}>Продажи · 30 дн</th>
                 <th className={cn(th, 'hidden lg:table-cell')}>Рейтинг</th>
@@ -93,6 +123,9 @@ export function VenuesPage() {
                   </td>
                   <td className={td}>
                     <span className={cn('rounded-lg px-[9px] py-1 text-xs font-bold whitespace-nowrap', r.plan === 'pro' ? TONE.acc : TONE.mute)}>{r.plan === 'pro' ? 'Pro' : 'Базовый'}</span>
+                  </td>
+                  <td className={cn(td, 'hidden lg:table-cell')}>
+                    {r.floorSeats > 0 ? <span className={cn('rounded-lg px-[9px] py-1 text-xs font-bold whitespace-nowrap', TONE.ok)}>{seatsLabel(r.floorSeats)}</span> : <span className="text-muted">{r.hasFloor ? 'Без столов' : 'Нет'}</span>}
                   </td>
                   <td className={cn(td, 'hidden tabular-nums lg:table-cell')}>
                     {r.present ? (

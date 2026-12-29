@@ -9,6 +9,13 @@ import { VenuesPage } from '@/pages/VenuesPage';
 import { VenuePage } from '@/pages/VenuePage';
 import { UsersPage } from '@/pages/UsersPage';
 import { UserPage } from '@/pages/UserPage';
+import { ModerationPage } from '@/pages/ModerationPage';
+import { OverviewPage } from '@/pages/OverviewPage';
+import { CodesPage } from '@/pages/CodesPage';
+import { RatingPage } from '@/pages/RatingPage';
+import { PromotionPage } from '@/pages/PromotionPage';
+import { PushPage } from '@/pages/PushPage';
+import { MoneyPage } from '@/pages/MoneyPage';
 import { TeamPage } from '@/pages/TeamPage';
 import { ChangePasswordPage } from '@/pages/ChangePasswordPage';
 import { SessionProvider, useSession } from './session';
@@ -36,7 +43,7 @@ export const router = createBrowserRouter([
           {
             element: <Shell />,
             children: [
-              { index: true, element: <Navigate to="/applications" replace /> },
+              { index: true, element: <OverviewPage /> },
               { path: 'applications', element: <ApplicationsPage /> },
               { path: 'applications/:id', element: <ApplicationPage /> },
               { path: 'settings', element: <SettingsPage /> },
@@ -44,6 +51,12 @@ export const router = createBrowserRouter([
               { path: 'venues/:id', element: <VenuePage /> },
               { path: 'users', element: <UsersPage /> },
               { path: 'users/:id', element: <UserPage /> },
+              { path: 'moderation', element: <ModerationPage /> },
+              { path: 'money', element: <MoneyPage /> },
+              { path: 'codes', element: <CodesPage /> },
+              { path: 'rating', element: <RatingPage /> },
+              { path: 'promotion', element: <PromotionPage /> },
+              { path: 'push', element: <PushPage /> },
               { path: 'team', element: <TeamPage /> },
               ...NAV.filter((n) => n.to !== '/' && !n.ready).map((n) => ({ path: n.to.slice(1), element: <PlaceholderPage title={n.label} /> })),
             ],

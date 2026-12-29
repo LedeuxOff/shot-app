@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useBlocker } from 'react-router';
+import { Link, useBlocker, useSearchParams } from 'react-router';
+import { useSession } from '@/app/session';
 import { Button, Field, cn, useToast } from '@shot/ui';
 import {
   AGE_LIMITS,
+  isSeatKind,
+  itemInside,
   VENUE_FEATURES,
   VENUE_LIMITS,
   type OrgVenuePatch,
@@ -17,9 +20,11 @@ import { useIsDesktop } from '@/lib/useMediaQuery';
 import { useVenueMutations, useVenueProfile } from '@/features/venue/api';
 import { PhoneField, toPhoneMask } from '@/components/PhoneField';
 import { useVenueSettings } from '@/lib/settings';
+import { useFloors } from '@/features/bookings/api';
+import { FloorEditor } from '@/features/bookings/FloorEditor';
 
 /** Поля, которые сохраняются кнопкой «Сохранить». Фото, обложка и логотип сохраняются сразу после загрузки. */
-type Draft = Required<Pick<OrgVenuePatch, 'name' | 'capacity' | 'description' | 'avgCheck' | 'ageLimit' | 'features' | 'hours' | 'entranceHint' | 'phone' | 'link'>>;
+type Draft = Required<Pick<OrgVenuePatch, 'name' | 'capacity' | 'description' | 'avgCheck' | 'ageLimit' | 'features' | 'hours' | 'entranceHint' | 'phone' | 'website' | 'telegram' | 'instagram' | 'vk'>>;
 
 const toDraft = (p: OrgVenueProfile): Draft => ({
   name: p.name,
@@ -31,7 +36,10 @@ const toDraft = (p: OrgVenueProfile): Draft => ({
   hours: p.hours,
   entranceHint: p.entranceHint ?? '',
   phone: toPhoneMask(p.phone),
-  link: p.link ?? '',
+  website: p.website ?? '',
+  telegram: p.telegram ? '@' + p.telegram : '',
+  instagram: p.instagram ? '@' + p.instagram : '',
+  vk: p.vk ?? '',
 });
 
 const errorText = (e: unknown) => (e instanceof ApiError ? e.message : 'Что-то пошло не так');
@@ -39,13 +47,101 @@ const FALLBACK_COVER =
   'radial-gradient(circle at 20% 30%, #FF6A2B 0, transparent 40%), radial-gradient(circle at 70% 70%, #7A3CFF 0, transparent 45%), radial-gradient(circle at 90% 10%, #E0407B 0, transparent 30%), #1A1020';
 const PHOTO_GOAL = 8;
 
+type ProfileTab = 'info' | 'plan';
+const seatsWord = (n: number) => {
+  const a = n % 10, b = n % 100;
+  return a === 1 && b !== 11 ? 'стол' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'стола' : 'столов';
+};
+
 export function ProfilePage() {
   const { data } = useVenueProfile();
-  if (!data) return <PageHeader title="Профиль заведения" />;
-  return <ProfileForm key={data.id} profile={data} />;
+  const [params, setParams] = useSearchParams();
+  const tab: ProfileTab = params.get('tab') === 'plan' ? 'plan' : 'info';
+  const floors = useFloors();
+  const pro = useSession().venue?.plan === 'pro';
+  // признак «есть схема»: сколько столов стоит внутри стен
+  const seats = (floors.data ?? []).reduce((n, f) => n + f.items.filter((i) => isSeatKind(i.kind) && itemInside(i, f.outline)).length, 0);
+  const tabs = (
+    <div role="tablist" aria-label="Раздел профиля" className="flex gap-0.5 self-start rounded-xl border border-line bg-panel p-[3px]">
+      {(
+        [
+          ['info', 'Основное'],
+          ['plan', 'Схема зала'],
+        ] as const
+      ).map(([t, label]) => (
+        <button
+          key={t}
+          type="button"
+          role="tab"
+          aria-selected={tab === t}
+          onClick={() => setParams(t === 'plan' ? { tab: 'plan' } : {}, { replace: true })}
+          className={cn('flex h-9 cursor-pointer items-center gap-2 rounded-[9px] px-3.5 text-[13px] font-bold transition', tab === t ? 'bg-text text-bg' : 'text-muted hover:text-text')}
+        >
+          {label}
+          {t === 'plan' && !pro && <span className="rounded-md bg-acc px-1.5 py-0.5 text-[11px] font-extrabold text-on-acc">✦ Pro</span>}
+          {t === 'plan' && pro && floors.data && (
+            <span className={cn('rounded-md px-1.5 py-0.5 text-[11px] font-extrabold', seats ? 'bg-ok-bg text-ok' : 'bg-warn-bg text-warn')}>{seats ? `${seats} ${seatsWord(seats)}` : floors.data.length ? 'нет столов' : 'не нарисована'}</span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+  return (
+    <>
+      {/* форма остаётся смонтированной, чтобы не потерять несохранённые правки при переключении вкладок */}
+      <div className={tab === 'info' ? 'contents' : 'hidden'}>{data ? <ProfileForm key={data.id} profile={data} tabs={tabs} /> : <PageHeader title="Профиль заведения" />}</div>
+      {tab === 'plan' && (
+        <>
+          <PageHeader title="Профиль заведения" />
+          {tabs}
+          {pro ? <FloorPlanTab /> : <PlanLocked />}
+        </>
+      )}
+    </>
+  );
 }
 
-function ProfileForm({ profile }: { profile: OrgVenueProfile }) {
+function PlanLocked() {
+  return (
+    <section className="flex flex-col items-center gap-6 rounded-[18px] border border-line bg-panel p-4 md:p-7 lg:flex-row">
+      <div className="aspect-[446/250] max-h-[360px] w-full min-w-0 flex-1 rounded-[14px] border border-line bg-input bg-[radial-gradient(var(--line)_1px,transparent_1px)] bg-[length:16px_16px] p-4 opacity-55">
+        <svg width="100%" height="100%" viewBox="0 0 446 250" preserveAspectRatio="xMidYMid meet" aria-hidden="true" className="text-acc-ink">
+          <polygon points="10,70 130,10 436,10 436,150 360,244 10,244" fill="none" stroke="currentColor" strokeWidth="4" strokeLinejoin="round" />
+          <circle cx="86" cy="80" r="20" fill="none" stroke="currentColor" strokeWidth="2.5" />
+          <circle cx="144" cy="56" r="20" fill="none" stroke="currentColor" strokeWidth="2.5" />
+          <rect x="40" y="110" width="56" height="40" rx="8" fill="none" stroke="currentColor" strokeWidth="2.5" />
+          <rect x="116" y="110" width="56" height="40" rx="8" fill="none" stroke="currentColor" strokeWidth="2.5" />
+          <rect x="214" y="120" width="116" height="44" rx="12" fill="none" stroke="currentColor" strokeWidth="2.5" />
+          <rect x="214" y="178" width="116" height="44" rx="12" fill="none" stroke="currentColor" strokeWidth="2.5" />
+          <rect x="204" y="22" width="136" height="30" rx="8" fill="currentColor" opacity=".25" />
+        </svg>
+      </div>
+      <div className="flex w-full shrink-0 flex-col gap-3 lg:w-[420px]">
+        <span className="self-start rounded-lg bg-acc px-2.5 py-1 text-xs font-extrabold text-on-acc">✦ Shot Pro</span>
+        <h2 className="m-0 font-display text-xl font-bold md:text-2xl">Конструктор схемы зала</h2>
+        <span className="text-[13px] text-muted">Нарисуйте зал любой формы, расставьте столы, отметьте входы, окна и VIP-зоны. Гости увидят схему и выберут место сами — брони по схеме приходят чаще и реже срываются.</span>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/tariff" className="inline-flex h-11 items-center rounded-xl bg-acc px-4 text-sm font-bold text-on-acc no-underline hover:brightness-95">
+            Подключить Pro
+          </Link>
+          <Link to="/bookings" className="inline-flex h-11 items-center rounded-xl border border-line bg-panel px-4 text-sm font-bold text-text no-underline hover:bg-panel-2">
+            Принимать брони списком
+          </Link>
+        </div>
+        <span className="text-xs text-muted">На базовом тарифе брони работают по списку столов — без схемы.</span>
+      </div>
+    </section>
+  );
+}
+
+function FloorPlanTab() {
+  const floors = useFloors();
+  if (floors.isPending) return <div className="h-[480px] animate-pulse rounded-[18px] border border-line bg-panel" />;
+  if (floors.isError) return <section className="rounded-[18px] border border-line bg-panel p-6 text-sm text-bad">Не удалось загрузить схему зала. Обновите страницу.</section>;
+  return <FloorEditor floors={floors.data} />;
+}
+
+function ProfileForm({ profile, tabs }: { profile: OrgVenueProfile; tabs: ReactNode }) {
   const toast = useToast();
   const desktop = useIsDesktop();
   const settings = useVenueSettings();
@@ -73,7 +169,11 @@ function ProfileForm({ profile }: { profile: OrgVenueProfile }) {
 
   const save = () =>
     update.mutate(draft, {
-      onSuccess: () => toast.success('Профиль сохранён', 'Гости увидят изменения в приложении'),
+      // сервер приводит ссылки к единому виду (t.me/bar → @bar) — показываем, как сохранилось
+      onSuccess: (p) => {
+        setDraft(toDraft(p));
+        toast.success('Профиль сохранён', 'Гости увидят изменения в приложении');
+      },
       onError: (e) => toast.error(errorText(e)),
     });
 
@@ -117,6 +217,7 @@ function ProfileForm({ profile }: { profile: OrgVenueProfile }) {
           </>
         }
       />
+      {tabs}
 
       <section className="flex flex-col gap-3.5 rounded-[20px] border border-line bg-panel p-3 md:flex-row md:items-center md:gap-6 md:p-4">
         <div
@@ -258,8 +359,12 @@ function ProfileForm({ profile }: { profile: OrgVenueProfile }) {
             <Field label="Как найти вход" value={draft.entranceHint ?? ''} onChange={(e) => set('entranceHint', e.target.value)} maxLength={VENUE_LIMITS.entrance} placeholder="Арка справа, дверь в подвал" />
             <div className="grid gap-4 md:grid-cols-2">
               <PhoneField label="Телефон" value={draft.phone ?? ''} onChange={(v) => set('phone', v)} />
-              <Field label="Telegram или сайт" value={draft.link ?? ''} onChange={(e) => set('link', e.target.value)} maxLength={VENUE_LIMITS.link} placeholder="t.me/your_bar" />
+              <Field label="Сайт" value={draft.website ?? ''} onChange={(e) => set('website', e.target.value)} maxLength={VENUE_LIMITS.link} placeholder="your-bar.ru" inputMode="url" />
+              <Field label="Telegram" value={draft.telegram ?? ''} onChange={(e) => set('telegram', e.target.value)} maxLength={VENUE_LIMITS.social} placeholder="@your_bar или t.me/your_bar" />
+              <Field label="Instagram" value={draft.instagram ?? ''} onChange={(e) => set('instagram', e.target.value)} maxLength={VENUE_LIMITS.social} placeholder="@your_bar" />
+              <Field label="ВКонтакте" value={draft.vk ?? ''} onChange={(e) => set('vk', e.target.value)} maxLength={VENUE_LIMITS.social} placeholder="vk.com/your_bar" />
             </div>
+            <span className="text-xs text-muted">Гости увидят в разделе «Контакты» только заполненные поля. Можно вставить ссылку или имя аккаунта.</span>
           </section>
 
           <section className={card}>
@@ -352,7 +457,7 @@ function Preview({ profile, draft }: { profile: OrgVenueProfile; draft: Draft })
 function Completeness({ profile, draft }: { profile: OrgVenueProfile; draft: Draft }) {
   const checks: [boolean, ReactNode][] = [
     [Boolean(draft.description?.trim()) && draft.features.length > 0, 'Описание и особенности'],
-    [draft.hours.some((h) => h.open) && Boolean(draft.phone || draft.link), 'Часы и контакты'],
+    [draft.hours.some((h) => h.open) && Boolean(draft.phone || draft.website || draft.telegram || draft.instagram || draft.vk), 'Часы и контакты'],
     [Boolean(profile.coverUrl && profile.logoUrl), 'Обложка и логотип'],
     [
       profile.photos.length >= PHOTO_GOAL,

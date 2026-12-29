@@ -75,6 +75,9 @@ model User {
   city      String?
   /// Как вошёл: phone | apple | google
   authProvider String  @default("phone")
+  /// Sign in with Apple: стабильный id пользователя (sub)
+  appleSub     String?  @unique
+  avatarKey    String?
   device       String?
   lastSeenAt   DateTime?
   checkInVisibility CheckInVisibility @default(everyone)
@@ -93,7 +96,13 @@ model User {
   postViews     PostView[]
   postLikes     PostLike[]
   postComments  PostComment[]
+  posts         Post[]    @relation("UserPosts")
+  postSaves     PostSave[]
+  following     UserFollow[] @relation("Following")
+  followers     UserFollow[] @relation("Followers")
+  venuesFollowed VenueFollow[]
   sanctions     UserSanction[]
+  appSessions   AppSession[]
   reportsMade   Report[]  @relation("ReportAuthor")
   reportsAbout  Report[]  @relation("ReportTarget")
 
@@ -123,7 +132,12 @@ model Venue {
   hours        Json?
   entranceHint String?
   phone        String?
+  /// Сайт (без протокола или с ним)
   link         String?
+  /// Соцсети — только имя аккаунта, ссылку собирает клиент (socialUrl)
+  telegram     String?
+  instagram    String?
+  vk           String?
   /// Окончание логинов сотрудников: lena.<slug>
   slug      String?     @unique
   /// Часовой пояс заведения: «сегодня» в кабинете считается от 06:00 местного времени
@@ -149,10 +163,17 @@ model Venue {
   requisites VenueRequisites?
   notes     VenueNote[]
   payouts   Payout[]
+  floors    VenueFloor[]
+  /// столов и мест на схеме зала: 0 — схемы нет, бронь в приложении не показываем
+  floorSeats Int @default(0)
+  subscription VenueSubscription?
+  subCharges   SubscriptionCharge[]
+  bookingSettings VenueBookingSettings?
   photos    VenuePhoto[]
   events    Event[]
   reviews   Review[]
   posts     Post[]
+  followers VenueFollow[]
 
   @@index([status])
 }
@@ -292,6 +313,10 @@ model Gift {
   redeemedById String?
   refundReason String?
   refundedAt   DateTime?
+  /// Частичный возврат — сколько вернули (копейки); null — полный
+  refundAmount Int?
+  /// Кто из команды Shot оформил возврат вручную; null — автовозврат или заведение
+  refundedBy   String?
   createdAt    DateTime   @default(now())
 
   venue     Venue     @relation(fields: [venueId], references: [id])
@@ -454,17 +479,30 @@ enum MediaType {
   video
 }
 
-/// Пост или сторис заведения. Выкладывает сотрудник из мобильного приложения
+enum PostAudience {
+  everyone
+  followers
+}
+
+/// Пост или сторис: заведения (выкладывает сотрудник) или гостя (venueId — отметка места, где он сейчас)
 model Post {
   id          String    @id @default(cuid())
-  venueId     String
+  venueId     String?
+  /// Автор-сотрудник заведения
   authorId    String?
+  /// Автор-гость (тогда пост гостя, venueId — отметка места)
+  userId      String?
   kind        PostKind  @default(post)
   mediaType   MediaType @default(photo)
   mediaKey    String
   previewKey  String?
+  /// Остальные фото поста-карусели (до 9)
+  extraKeys   String[]  @default([])
   durationSec Int?
   caption     String?
+  /// Сторис: текст и стикер заведения поверх медиа — положение в долях экрана, поворот, размер
+  overlays    Json?
+  audience    PostAudience @default(everyone)
   /// Счётчик просмотров (инкремент из приложения), уникальные зрители — в PostView
   views       Int       @default(0)
   createdAt   DateTime  @default(now())
@@ -472,14 +510,18 @@ model Post {
   expiresAt   DateTime?
   deletedAt   DateTime?
 
-  venue    Venue         @relation(fields: [venueId], references: [id])
+  venue    Venue?        @relation(fields: [venueId], references: [id])
   author   VenueMember?  @relation(fields: [authorId], references: [id])
+  user     User?         @relation("UserPosts", fields: [userId], references: [id])
   viewers  PostView[]
   likes    PostLike[]
   comments PostComment[]
+  saves    PostSave[]
 
   @@index([venueId, kind, createdAt(sort: Desc)])
+  @@index([userId, kind, createdAt(sort: Desc)])
   @@index([kind, expiresAt])
+  @@index([kind, createdAt(sort: Desc)])
 }
 
 model PostView {
@@ -509,6 +551,8 @@ model PostComment {
   id        String    @id @default(cuid())
   postId    String
   userId    String
+  /// Ответ на комментарий (один уровень)
+  parentId  String?
   text      String
   createdAt DateTime  @default(now())
   hiddenAt  DateTime?
@@ -517,6 +561,45 @@ model PostComment {
   user User @relation(fields: [userId], references: [id])
 
   @@index([postId, createdAt(sort: Desc)])
+}
+
+/// Сохранённые публикации гостя
+model PostSave {
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id])
+
+  @@id([postId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+/// Подписка гостя на гостя
+model UserFollow {
+  followerId String
+  followeeId String
+  createdAt  DateTime @default(now())
+
+  follower User @relation("Following", fields: [followerId], references: [id])
+  followee User @relation("Followers", fields: [followeeId], references: [id])
+
+  @@id([followerId, followeeId])
+  @@index([followeeId])
+}
+
+/// Подписка гостя на заведение
+model VenueFollow {
+  userId    String
+  venueId   String
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id])
+  venue Venue @relation(fields: [venueId], references: [id])
+
+  @@id([userId, venueId])
+  @@index([venueId])
 }
 
 enum ApplicationStatus {
@@ -577,6 +660,7 @@ model StaffAccount {
   applications VenueApplication[]
   venueNotes   VenueNote[]
   sanctions    UserSanction[]
+  decisions    ModerationDecision[]
 }
 
 model StaffSession {
@@ -648,6 +732,8 @@ model Payout {
   net         Int
   giftsCount  Int
   status      PayoutStatus @default(processing)
+  /// Почему не прошла — текст от провайдера
+  failReason  String?
   provider    String
   externalId  String?
   paidAt      DateTime?
@@ -715,7 +801,9 @@ enum ReportStatus {
 /// Жалоба гостя: на человека, его контент или заведение. Разбирается в «Модерации»
 model Report {
   id           String       @id @default(cuid())
-  authorId     String
+  /// Гость, который пожаловался; для жалоб из кабинета заведения — null и authorVenueId
+  authorId     String?
+  authorVenueId String?
   targetType   ReportTarget
   targetId     String
   /// Чей контент — чтобы считать жалобы на человека
@@ -726,12 +814,216 @@ model Report {
   status       ReportStatus @default(open)
   resolvedAt   DateTime?
   resolvedBy   String?
+  /// «Передать старшему»: решает только суперадмин
+  escalatedAt  DateTime?
+  decisionId   String?
   createdAt    DateTime     @default(now())
 
-  author     User  @relation("ReportAuthor", fields: [authorId], references: [id])
+  author     User?  @relation("ReportAuthor", fields: [authorId], references: [id])
+  decision   ModerationDecision? @relation(fields: [decisionId], references: [id])
   targetUser User? @relation("ReportTarget", fields: [targetUserId], references: [id])
 
   @@index([status, createdAt(sort: Desc)])
   @@index([targetUserId, createdAt(sort: Desc)])
   @@index([targetVenueId, createdAt(sort: Desc)])
+  @@index([targetType, targetId, status])
+}
+
+enum ModerationAction {
+  keep
+  remove
+  remove_ban
+}
+
+/// Решение модератора по одному объекту жалоб. Хранит, что поменяли, чтобы «Отменить решение» вернуло всё как было
+model ModerationDecision {
+  id         String           @id @default(cuid())
+  targetType ReportTarget
+  targetId   String
+  action     ModerationAction
+  staffId    String
+  /// Что сделали: скрыли контент, id предупреждения/блокировки — для отмены
+  effects    Json             @default("{}")
+  createdAt  DateTime         @default(now())
+  undoneAt   DateTime?
+
+  staff   StaffAccount @relation(fields: [staffId], references: [id])
+  reports Report[]
+
+  @@index([createdAt(sort: Desc)])
+}
+
+/// Этаж/зал на схеме: контур и предметы хранятся JSON — схема читается и сохраняется целиком
+model VenueFloor {
+  id        String   @id @default(cuid())
+  venueId   String
+  venue     Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  name      String
+  sort      Int      @default(0)
+  outline   Json
+  items     Json
+  bgKey     String?
+  bgOpacity Int      @default(40)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([venueId, sort])
+}
+
+model VenueBookingSettings {
+  venueId         String   @id
+  venue           Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  enabled         Boolean  @default(false)
+  durationMin     Int      @default(180)
+  holdMin         Int      @default(15)
+  confirm         String   @default("manual")
+  freeCancelHours Int      @default(3)
+  source          String   @default("plan")
+  tables          Json     @default("[]")
+  updatedAt       DateTime @updatedAt
+}
+
+/// Подписка Shot Pro заведения. Venue.plan / planUntil — то, что действует сейчас; подписка их продлевает
+model VenueSubscription {
+  venueId    String    @id
+  venue      Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  period     String
+  nextPeriod String?
+  method     String
+  status     String
+  autoRenew  Boolean   @default(true)
+  trialUsed  Boolean   @default(false)
+  cardToken  String?
+  cardBrand  String?
+  cardLast4  String?
+  periodEnd  DateTime
+  failedAt   DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([status, periodEnd])
+}
+
+model SubscriptionCharge {
+  id            String    @id @default(cuid())
+  venueId       String
+  venue         Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  amount        Int
+  period        String
+  method        String
+  status        String
+  externalId    String?
+  invoiceNumber String?
+  note          String?
+  createdAt     DateTime  @default(now())
+  paidAt        DateTime?
+
+  @@index([venueId, createdAt])
+  @@index([status, createdAt])
+}
+
+/// Промокод. Скидку гостю оплачивает Shot из комиссии — доля заведения не меняется
+model PromoCode {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  kind      String
+  /// процент скидки | месяцев Pro | очков
+  value     Int
+  /// скидка только в этом заведении
+  venueId   String?
+  audience  String   @default("all")
+  perUser   Int      @default(1)
+  limit     Int
+  used      Int      @default(0)
+  until     DateTime
+  status    String   @default("on")
+  createdBy String
+  createdAt DateTime @default(now())
+
+  redemptions PromoRedemption[]
+
+  @@index([status, until])
+}
+
+model PromoRedemption {
+  id        String    @id @default(cuid())
+  codeId    String
+  code      PromoCode @relation(fields: [codeId], references: [id], onDelete: Cascade)
+  userId    String?
+  venueId   String?
+  /// во сколько обошлось Shot, копейки
+  cost      Int       @default(0)
+  createdAt DateTime  @default(now())
+
+  @@index([codeId, createdAt])
+  @@index([createdAt])
+  @@index([codeId, venueId])
+  @@index([codeId, userId])
+}
+
+/// Настройки рейтинга. Изменения из админки ждут в next и вступают в силу в 06:00 по Москве
+model RatingConfig {
+  id        String    @id @default("main")
+  config    Json
+  next      Json?
+  nextFrom  DateTime?
+  updatedBy String?
+  updatedAt DateTime  @updatedAt
+}
+
+/// Рекламная кампания заведения. Показы и приходы считает гостевое приложение
+model PromoCampaign {
+  id        String   @id @default(cuid())
+  venueId   String
+  format    String
+  startsAt  DateTime
+  endsAt    DateTime
+  hoursFrom Int      @default(18)
+  hoursTo   Int      @default(4)
+  budget    Int
+  spent     Int      @default(0)
+  views     Int      @default(0)
+  came      Int      @default(0)
+  /// on | pause | cancel
+  state     String   @default("on")
+  createdBy String
+  createdAt DateTime @default(now())
+
+  @@index([state, endsAt])
+  @@index([venueId, startsAt])
+}
+
+/// Рассылка гостям. Отправляет задача по времени; сам пуш-сервис подключается вместе с приложением
+model PushCampaign {
+  id          String    @id @default(cuid())
+  title       String
+  body        String
+  audience    String
+  level       Int?
+  target      String    @default("none")
+  scheduledAt DateTime?
+  sentAt      DateTime?
+  /// draft | planned | sent | canceled
+  status      String    @default("draft")
+  recipients  Int       @default(0)
+  opened      Int       @default(0)
+  createdBy   String
+  createdAt   DateTime  @default(now())
+
+  @@index([status, scheduledAt])
+}
+
+/// Refresh-сессия гостевого приложения (одна на устройство), с ротацией
+model AppSession {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  device    String?
+  ip        String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
 }

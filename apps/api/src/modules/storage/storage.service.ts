@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import type { UploadKind, UploadTicket } from '@shot/shared';
 import { env } from '../../config/env';
 
-const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' } as const;
+const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/quicktime': 'mov' } as const;
 
 /**
  * Файлы в S3 (локально MinIO, в проде Selectel).

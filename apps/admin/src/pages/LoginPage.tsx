@@ -13,7 +13,7 @@ export function LoginPage() {
   const { status, me, signIn } = useSession();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [challenge, setChallenge] = useState<AdminLoginResponse | null>(null);
+  const [challenge, setChallenge] = useState<Exclude<AdminLoginResponse, { status: 'ok' }> | null>(null);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -33,7 +33,12 @@ export function LoginPage() {
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    void run(async () => setChallenge(await post<AdminLoginResponse>('/admin/auth/login', { email, password })));
+    void run(async () => {
+      const r = await post<AdminLoginResponse>('/admin/auth/login', { email, password });
+      // Локально без 2FA (ADMIN_2FA=off) — сразу внутрь
+      if (r.status === 'ok') await signIn(r.accessToken);
+      else setChallenge(r);
+    });
   };
   const verify = (c: string) =>
     void run(async () => {

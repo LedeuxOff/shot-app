@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Outlet, useLocation } from 'react-router';
+import { Link, Outlet, useLocation } from 'react-router';
+import { VenuePermission } from '@shot/shared';
 import { useSession } from '@/app/session';
 import { Icon } from '@/components/Icon';
 import { ROLE_LABEL } from './labels';
@@ -77,13 +78,21 @@ export function AppShell() {
 }
 
 function ProCard() {
-  const { venue } = useSession();
-  if (venue?.plan !== 'pro') return null;
+  const { venue, can } = useSession();
+  if (!venue) return null;
+  const pro = venue.plan === 'pro';
+  const body = (
+    <>
+      <span className="text-[13px] font-bold">{pro ? '✦ Shot Pro активен' : 'Базовый тариф'}</span>
+      <span className="text-xs text-muted">{pro ? 'Конструктор зала, продвижение и анимации' : 'Подключите Pro — комиссия ниже, выплаты каждый день'}</span>
+    </>
+  );
+  // тарифом управляет владелец
+  if (!can(VenuePermission.Finance)) return pro ? <div className="mt-auto flex flex-col gap-1 rounded-[14px] bg-acc-soft p-3.5">{body}</div> : null;
   return (
-    <div className="mt-auto flex flex-col gap-1 rounded-[14px] bg-acc-soft p-3.5">
-      <span className="text-[13px] font-bold">✦ Shot Pro активен</span>
-      <span className="text-xs text-muted">Продвижение и анимации</span>
-    </div>
+    <Link to="/tariff" className="mt-auto flex flex-col gap-1 rounded-[14px] bg-acc-soft p-3.5 text-text no-underline hover:brightness-95">
+      {body}
+    </Link>
   );
 }
 

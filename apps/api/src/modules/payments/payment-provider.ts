@@ -15,4 +15,10 @@ export interface PaymentProvider {
   payoutStatus(externalId: string): Promise<ProviderPayoutStatus>;
   /** Вернуть гостю деньги за угощение (копейки, вместе с комиссией) */
   refund(p: { giftId: string; amount: number; reason: string }): Promise<{ externalId: string }>;
+  /** Привязать карту для автосписаний (у настоящего провайдера — через его платёжную форму) */
+  bindCard(p: { venueId: string }): Promise<{ token: string; brand: string; last4: string }>;
+  /** Списать с привязанной карты (копейки) */
+  chargeCard(p: { token: string; amount: number; reference: string }): Promise<{ ok: true; externalId: string } | { ok: false; reason: string }>;
+  /** Счёт на юрлицо: оплачен ли */
+  invoiceStatus(p: { number: string; createdAt: Date }): Promise<'pending' | 'paid'>;
 }

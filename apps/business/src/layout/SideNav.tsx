@@ -38,7 +38,8 @@ export function SideNav({ variant = 'wide', onNavigate }: { variant?: Variant; o
           }
         >
           <Icon name={n.icon} className="shrink-0" />
-          {variant !== 'compact' && <span>{n.label}</span>}
+          {variant !== 'compact' && <span className="flex-1">{n.label}</span>}
+          {variant !== 'compact' && n.isNew && <span className="rounded-md bg-acc px-1.5 py-0.5 text-[10px] font-extrabold text-on-acc">новое</span>}
         </NavLink>
       ))}
     </nav>

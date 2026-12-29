@@ -4,6 +4,9 @@ import type { PayoutSchedule } from './finance';
 
 export const ADMIN_VENUE_TABS = ['all', 'active', 'blocked', 'banned', 'pro'] as const;
 export type AdminVenueTab = (typeof ADMIN_VENUE_TABS)[number];
+/** фильтр «Схема зала» в списке заведений */
+export const ADMIN_FLOOR_FILTERS = ['all', 'yes', 'no'] as const;
+export type AdminFloorFilter = (typeof ADMIN_FLOOR_FILTERS)[number];
 
 /** Приостановить и вернуть — модерация; тариф и комиссия — финансы */
 /** Размеры страниц в таблицах админки */
@@ -30,6 +33,10 @@ export interface AdminVenueRow {
   rating: number | null;
   reports: number;
   state: AdminVenueState;
+  /** столов на схеме зала; 0 — схемы нет */
+  floorSeats: number;
+  /** схема сохранена (может быть без столов) */
+  hasFloor: boolean;
 }
 
 export interface AdminVenueList {
@@ -64,7 +71,7 @@ export interface AdminVenue {
     checkIns30: number;
     guests30: number;
   };
-  profile: { formats: string[]; address: string; capacity: number; hotFrom: number; rating: number | null; reviews: number; posts: number; events: number };
+  profile: { formats: string[]; address: string; capacity: number; hotFrom: number; rating: number | null; reviews: number; posts: number; events: number; floorSeats: number; floors: number };
   staff: { id: string; name: string; login: string; role: 'owner' | 'admin' | 'bartender'; state: AdminVenueState }[];
   tariff: { commissionPercent: number; custom: boolean; schedule: PayoutSchedule; next: { date: string; amount: Kopecks } | null; payoutsStopped: boolean };
   notes: { id: string; author: string; text: string; at: string }[];

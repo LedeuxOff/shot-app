@@ -40,7 +40,10 @@ export class LedgerService {
         SELECT ${bd('paidAt')} d, amount gross, commission, 1 cnt, 0 refunds, 0 refunds_full, 0 rcnt
           FROM "Gift" WHERE "venueId" = ${venueId} AND "paidAt" >= ${a} AND "paidAt" < ${b}
         UNION ALL
-        SELECT ${bd('refundedAt')} d, 0, 0, 0, amount - commission, amount, 1
+        SELECT ${bd('refundedAt')} d, 0, 0, 0,
+          -- частичный возврат: доля заведения пропорционально сумме возврата
+          ROUND(COALESCE("refundAmount", amount)::numeric * (amount - commission) / NULLIF(amount, 0))::int,
+          COALESCE("refundAmount", amount), 1
           FROM "Gift" WHERE "venueId" = ${venueId} AND "refundedAt" >= ${a} AND "refundedAt" < ${b}
       ) x GROUP BY d ORDER BY d`;
     return rows.map((r) => ({

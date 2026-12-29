@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
-import { AGE_LIMITS, VENUE_FEATURES, VENUE_LIMITS, type OrgVenueProfile } from '@shot/shared';
+import { AGE_LIMITS, VENUE_FEATURES, VENUE_LIMITS, socialHandle, websiteHost, type OrgVenueProfile, type Social } from '@shot/shared';
 import { z } from 'zod';
 import { ZodPipe } from '../../common/zod.pipe';
 import { CurrentOrg, OrgAuthGuard, RequirePermission } from '../org-auth/org-auth.guard';
@@ -13,6 +13,20 @@ const optText = (max: number) =>
     .trim()
     .max(max)
     .transform((s) => s || null)
+    .nullable();
+
+/** Аккаунт в соцсети: принимаем «@name», «name» и ссылку, храним имя */
+const social = (kind: Social, label: string) =>
+  z
+    .string()
+    .trim()
+    .max(VENUE_LIMITS.social)
+    .transform((s, ctx) => {
+      if (!s) return null;
+      const h = socialHandle(kind, s);
+      if (!h) ctx.addIssue({ code: 'custom', message: `Проверьте ${label}` });
+      return h;
+    })
     .nullable();
 
 const PatchSchema = z
@@ -31,7 +45,20 @@ const PatchSchema = z
       .regex(/^(\+?[\d\s()-]{10,20})?$/, 'Проверьте телефон')
       .transform((s) => s || null)
       .nullable(),
-    link: optText(VENUE_LIMITS.link),
+    website: z
+      .string()
+      .trim()
+      .max(VENUE_LIMITS.link)
+      .transform((s, ctx) => {
+        if (!s) return null;
+        const h = websiteHost(s);
+        if (!h) ctx.addIssue({ code: 'custom', message: 'Проверьте адрес сайта' });
+        return h;
+      })
+      .nullable(),
+    telegram: social('telegram', 'Telegram'),
+    instagram: social('instagram', 'Instagram'),
+    vk: social('vk', 'ВКонтакте'),
     coverKey: z.string().max(200).nullable(),
     logoKey: z.string().max(200).nullable(),
   })

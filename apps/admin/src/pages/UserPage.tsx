@@ -181,7 +181,7 @@ export function UserPage() {
                     </span>
                   </span>
                   {r.status === 'open' && (
-                    <Link to="/moderation" className="text-[13px] font-bold text-acc-ink no-underline">
+                    <Link to={`/moderation?case=${encodeURIComponent(r.key)}`} className="text-[13px] font-bold text-acc-ink no-underline">
                       В модерацию
                     </Link>
                   )}

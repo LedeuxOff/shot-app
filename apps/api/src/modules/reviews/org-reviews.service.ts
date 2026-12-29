@@ -121,7 +121,13 @@ export class OrgReviewsService {
   async report(actor: OrgPrincipal, id: string, reason: string | undefined): Promise<void> {
     const review = await this.find(actor.venueId, id);
     if (review.reportedAt) return;
-    await this.prisma.review.update({ where: { id }, data: { reportedAt: new Date(), reportReason: reason?.trim() || null } });
+    await this.prisma.$transaction([
+      this.prisma.review.update({ where: { id }, data: { reportedAt: new Date(), reportReason: reason?.trim() || null } }),
+      // В очередь «Модерации» админки
+      this.prisma.report.create({
+        data: { authorVenueId: actor.venueId, targetType: 'review', targetId: id, targetUserId: review.userId, targetVenueId: actor.venueId, reason: 'other', comment: reason?.trim() || 'Жалоба заведения на отзыв' },
+      }),
+    ]);
     await this.audit.log(actor, 'review.report', id, { score: review.score });
   }
 

@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query, UseGuards } from '@nestjs/common';
-import { ADMIN_VENUE_TABS, PAGE_SIZES, type AdminVenue, type AdminVenueList, type AdminVenueTab } from '@shot/shared';
+import { ADMIN_FLOOR_FILTERS, ADMIN_VENUE_TABS, PAGE_SIZES, type AdminFloorFilter, type AdminVenue, type AdminVenueList, type AdminVenueTab } from '@shot/shared';
 import { z } from 'zod';
 import { ZodPipe } from '../../common/zod.pipe';
 import { AdminVenuesService } from './admin-venues.service';
@@ -10,6 +10,7 @@ const ListSchema = z.object({
   q: z.string().max(100).optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
   size: z.coerce.number().int().refine((n) => (PAGE_SIZES as readonly number[]).includes(n)).default(30),
+  floor: z.enum(ADMIN_FLOOR_FILTERS).default('all'),
 });
 const BlockSchema = z.object({
   reason: z.string().trim().min(5, 'Опишите причину — её увидит владелец').max(300),
@@ -24,8 +25,8 @@ export class AdminVenuesController {
   constructor(private readonly venues: AdminVenuesService) {}
 
   @Get()
-  list(@Query(new ZodPipe(ListSchema)) q: { tab: AdminVenueTab; q?: string; page: number; size: number }): Promise<AdminVenueList> {
-    return this.venues.list(q.tab, q.q, q.page, q.size);
+  list(@Query(new ZodPipe(ListSchema)) q: { tab: AdminVenueTab; q?: string; page: number; size: number; floor: AdminFloorFilter }): Promise<AdminVenueList> {
+    return this.venues.list(q.tab, q.q, q.page, q.size, q.floor);
   }
 
   @Get(':id')
